@@ -496,6 +496,11 @@ export default function McDashboard() {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>
                 {t("dashboard.newRegister", "新規登録")}
               </button>
+              <button onClick={() => router.push("/mc/jaws")}
+                className="mx-2 w-[calc(100%-16px)] px-3 py-2 rounded-lg flex items-center gap-2.5 text-sm transition-colors text-slate-600 hover:bg-teal-50 hover:text-teal-700">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v4M4.2 16.5l3.5-2M19.8 16.5l-3.5-2"/></svg>
+                NAMA-TUME<span className="newtag ml-auto">追加</span>
+              </button>
             </div>
             <div className="py-2 border-b border-slate-100">
               <div className="px-4 pb-1.5 pt-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">{t("dashboard.adminSection", "管理")}</div>

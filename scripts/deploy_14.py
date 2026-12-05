@@ -27,6 +27,8 @@ deploy_14.py — 192.168.1.14 の internal / group 両インスタンスへ、�
   test     読むだけ(本番DBは変更しない)。check → コンバート試験(試験用DBに複製して全件コンバート・新旧検証)
            → 動作確認(画面・API・プレビューPDF・図面・画像・https。書き込みなし)
   all      check → deploy → convert
+  jaws     NAMA-TUME(生爪・治具)の取込み。DBバックアップ → --nama-tume で指定した NAMA-TUME.mdb を
+           mc_jaw_* へ入れ直す(MachCore 上での生爪の編集は消える)。先に deploy でスキーマを同期しておくこと
   ※ deploy / convert の最後にも動作確認(env_fingerprint.py の動作確認)を行い、NG を結果に載せる
 
 実行例(どちらのリポジトリから実行してもよい。先にそのリポジトリを最新にしてから):
@@ -1283,15 +1285,36 @@ def summarize_conversion(env, cfg, rep, out):
 
 
 # ──────────────────────────────────────────────────────────────
+def import_jaws(env, cfg, rep, args):
+    """NAMA-TUME.mdb → mc_jaw_sets / mc_jaw_steps / mc_jaw_usages (apps/api/scripts/import-nama-tume.mjs)"""
+    log(f"\n{'=' * 70}\n[NAMA-TUME] {cfg['label']}\n{'=' * 70}")
+    if not args.nama_tume or not os.path.isfile(args.nama_tume):
+        raise Abort(f"--nama-tume に NAMA-TUME.mdb のパスを指定してください(指定: {args.nama_tume})")
+    pg = connect(dsn_of(cfg))
+    ok_tbl = table_exists(pg.cursor(), "mc_jaw_sets")
+    pg.close()
+    if not ok_tbl:
+        raise Abort("mc_jaw_sets がありません。先に --mode deploy を実行してください")
+    backup(env, cfg, rep, args.skip_backup)
+    jenv = dict(ENV0)
+    jenv["DATABASE_URL"] = dsn_of(cfg)
+    rc, out = run(["node", "scripts/import-nama-tume.mjs", args.nama_tume, "--replace"], cwd=cfg["repo"] / "apps" / "api",
+                  env=jenv, label=f"{env}: NAMA-TUME 取込み", check=False, timeout=1800)
+    if rc != 0:
+        raise Abort("NAMA-TUME の取込みが失敗しました(DBはロールバック済み)")
+    rep.add("OK", "NAMA-TUME 取込み", out.strip()[-400:])
+
+
 def main():
     ap = argparse.ArgumentParser(description=".14 internal / group への展開とデータコンバート")
     ap.add_argument("--env", choices=["internal", "group", "both"], default="both")
-    ap.add_argument("--mode", choices=["check", "deploy", "convert", "test", "all"], default="check")
+    ap.add_argument("--mode", choices=["check", "deploy", "convert", "test", "all", "jaws"], default="check")
     ap.add_argument("--with-test", action="store_true")
     ap.add_argument("--no-copy-masters", action="store_true")
     ap.add_argument("--internal-masters-from", default=None)
     ap.add_argument("--accept-data-loss", action="store_true")
     ap.add_argument("--skip-backup", action="store_true")
+    ap.add_argument("--nama-tume", default=None, help="--mode jaws で取り込む NAMA-TUME.mdb のパス")
     args = ap.parse_args()
 
     host = sh_out(["hostname"]).strip()
@@ -1314,6 +1337,8 @@ def main():
             check(env, cfg, rep, other)
             if args.mode in ("deploy", "all"):
                 deploy(env, cfg, rep, args, other)
+            if args.mode == "jaws":
+                import_jaws(env, cfg, rep, args)
             if args.mode == "test":
                 test_only(env, cfg, rep)
             if args.mode in ("convert", "all"):

@@ -905,3 +905,86 @@ model NcToolHolderMaster {
   @@map("nc_tool_holder_master")
 }
 
+
+// ============================================================
+// NAMA-TUME(生爪・治具)  旧ACCESS NAMA-TUME.mdb の移植
+//   kind = "NT" : T-NT_ID / T-JAW_ID / T-USE_ID
+//   kind = "J"  : T-J_ID  / T-J_JAW_ID / T-J_USE_ID
+// 画面の項目名は旧ACCESSの名称(NT_ID, CHUCK, ADDRESS, JAW_ID, DIA, DEPTH, IO, REMARKS, K_ID)のまま表示する。
+// テーブル名の sets/steps/usages は内部名で、画面には出さない。
+// ============================================================
+model McJawSet {
+  id            Int       @id @default(autoincrement())
+  kind          String    @db.VarChar(2)                     // NT | J
+  no            Int                                          // NT_ID / J_ID
+  chuck         String?   @db.VarChar(10)                    // CHUCK (旧は数値。F-NT_ID のコンボに「治具」があるため文字列で保持)
+  address       Int?                                         // ADDRESS (NTのみ)
+  // 状態(追加機能): A=使用中 / D=廃棄 / M=所在不明。コンバート時は REMARKS の記載から初期値を決める
+  status        String    @default("A") @db.VarChar(1)
+  statusReason  String?   @db.VarChar(50)                    @map("status_reason")
+  statusNote    String?   @db.Text                           @map("status_note")
+  updatedBy     Int?                                         @map("updated_by")
+  createdAt     DateTime  @default(now())                    @map("created_at")
+  updatedAt     DateTime  @updatedAt                         @map("updated_at")
+
+  steps   McJawStep[]
+  usages  McJawUsage[]
+  history McJawHistory[]
+
+  @@unique([kind, no])
+  @@index([kind, status])
+  @@map("mc_jaw_sets")
+}
+
+model McJawStep {
+  id         Int      @id @default(autoincrement())
+  kind       String   @db.VarChar(2)
+  jawId      Int                                  @map("jaw_id")   // JAW_ID / J_JAW_ID
+  setId      Int?                                 @map("set_id")   // 旧で親(NT_ID)が無い行は null
+  dia        Float?                                                 // DIA
+  depth      Float?                                                 // DEPTH
+  io         Boolean  @default(false)                               // IO (内ﾊﾞﾘ=ON)
+  remarks    String?  @db.Text                                      // REMARKS
+  createdAt  DateTime @default(now())             @map("created_at")
+  updatedAt  DateTime @updatedAt                  @map("updated_at")
+
+  set    McJawSet?    @relation(fields: [setId], references: [id], onDelete: Cascade)
+  usages McJawUsage[]
+
+  @@unique([kind, jawId])
+  @@index([setId])
+  @@index([dia])
+  @@map("mc_jaw_steps")
+}
+
+model McJawUsage {
+  id          Int      @id @default(autoincrement())
+  kind        String   @db.VarChar(2)
+  setId       Int                                 @map("set_id")
+  stepId      Int?                                @map("step_id")     // T-USE_ID.JAW_ID (J は無し)
+  kId         Int                                 @map("k_id")        // K_ID (= MC 加工ID machining_id)
+  legacyUseId Int?                                @map("legacy_use_id")
+  createdAt   DateTime @default(now())            @map("created_at")
+
+  set  McJawSet   @relation(fields: [setId], references: [id], onDelete: Cascade)
+  step McJawStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+
+  @@index([kId])
+  @@index([setId])
+  @@index([stepId])
+  @@map("mc_jaw_usages")
+}
+
+model McJawHistory {
+  id        Int      @id @default(autoincrement())
+  setId     Int                                   @map("set_id")
+  userId    Int?                                  @map("user_id")
+  action    String   @db.VarChar(20)              // create | update | status
+  detail    Json?
+  createdAt DateTime @default(now())              @map("created_at")
+
+  set McJawSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+
+  @@index([setId, createdAt])
+  @@map("mc_jaw_histories")
+}

@@ -4,7 +4,8 @@ import { CompanyBrandTag } from "@/components/CompanyBrandTag";
 import { isAgentOnline, agentPickAndUpload, agentPickFolderAndUpload, agentCheckUsbTarget, agentAutoUpload, translateAgentError } from "@/lib/upload-agent";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { mcApi, mcFilesApi, machinesApi, usersApi, clampMasterApi, McDetail, Machine, UserInfo } from "@/lib/api";
+import { mcApi, mcFilesApi, machinesApi, usersApi, clampMasterApi, McDetail, Machine, UserInfo, jawsApi } from "@/lib/api";
+import JawPickModal, { JawPick } from "@/components/jaws/JawPickModal";
 import { toJstDateString, toJstDateTimeString } from "@/lib/dateUtils";
 import ProgramFileViewer from "@/components/shared/ProgramFileViewer";
 import { StatusBadge } from "@/components/nc/StatusBadge";
@@ -233,6 +234,11 @@ export default function McEditPage() {
   const [nt2, setNt2] = useState("");
   const [nt3, setNt3] = useState("");
   const [nt4, setNt4] = useState("");
+  // NT-ID / J-ID 選択(NAMA-TUME 連携・追加機能)。保存時に T-USE_ID / T-J_USE_ID 相当へ K_ID(=加工ID)として登録し、
+  // 選んだ NT_ID の先頭4件を nt1〜nt4(段取シートの NT 欄)に入れる。
+  const [jawSel,  setJawSel]  = useState<JawPick[] | null>(null);
+  const jawSel0Ref = React.useRef<string>("");
+  const [jawPickOpen, setJawPickOpen] = useState(false);
   // クランプアイテムモーダル
   const [clampModalOpen, setClampModalOpen] = useState(false);
   const [clampVise,      setClampVise]      = useState("");
@@ -480,6 +486,13 @@ export default function McEditPage() {
       setNt2((d as any).nt2 ?? "");
       setNt3((d as any).nt3 ?? "");
       setNt4((d as any).nt4 ?? "");
+      if (d.machiningId) {
+        jawsApi.byK(d.machiningId).then(r => {
+          const list: JawPick[] = r.data.map(x => ({ kind: x.kind, no: x.no, jaw_id: x.jaw_id, chuck: x.chuck, address: x.address, dia: x.dia, depth: x.depth, remarks: x.remarks }));
+          jawSel0Ref.current = JSON.stringify(list.map(x => [x.kind, x.no, x.jaw_id]));
+          setJawSel(list);
+        }).catch(() => setJawSel([]));
+      }
       setNote(d.note ?? "");
       setProcessNo(d.mcProcessNo != null ? String(d.mcProcessNo) : "");
       if (originalNoteRef.current === null) originalNoteRef.current = d.note ?? "";
@@ -1013,6 +1026,11 @@ export default function McEditPage() {
         nt4: nt4 || undefined,
       } as any, token);
       pgCreatedByDirtyRef.current = false;
+      // NT-ID / J-ID: 選択が変わったときだけ登録し直す(nt1〜nt4 もサーバ側で同期)
+      if (jawSel && detail?.machiningId && JSON.stringify(jawSel.map(x => [x.kind, x.no, x.jaw_id])) !== jawSel0Ref.current) {
+        await jawsApi.setForK(detail.machiningId, jawSel.map(x => ({ kind: x.kind, no: x.no, jaw_id: x.jaw_id })), token);
+        jawSel0Ref.current = JSON.stringify(jawSel.map(x => [x.kind, x.no, x.jaw_id]));
+      }
       // ツーリング保存（DBのcamelCase → DTOのsnake_caseに変換）
       // [No.63] サーバーはツーリングを全件削除して作り直すため、項目を1つでも送らないとその値が消える。
       //   従来は T番号(t_no)・D値(d_value_content)・SUB(sub_pg_no) を送っておらず、変更・登録を完了するたびに消えていた。
@@ -1408,18 +1426,31 @@ export default function McEditPage() {
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
                   </div>
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 block mb-1">{tr("mcEditUi.ntLabel", "NT-1〜4")}</label>
-                  <div className="grid grid-cols-4 gap-2">
-                    <input value={nt1} onChange={e => setNt1(e.target.value)} data-fi="true" placeholder="NT-1"
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
-                    <input value={nt2} onChange={e => setNt2(e.target.value)} data-fi="true" placeholder="NT-2"
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
-                    <input value={nt3} onChange={e => setNt3(e.target.value)} data-fi="true" placeholder="NT-3"
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
-                    <input value={nt4} onChange={e => setNt4(e.target.value)} data-fi="true" placeholder="NT-4"
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
+                <div data-testid="mc-jaw-pick">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-slate-500">NT-ID / J-ID <span className="newtag">追加</span></label>
+                    <button type="button" onClick={() => setJawPickOpen(true)} disabled={jawSel == null}
+                      className="text-xs px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-300 rounded-lg font-medium disabled:opacity-50">＋ NT-ID / J-ID を選択</button>
                   </div>
+                  <div className="flex flex-wrap gap-1.5 min-h-[30px]">
+                    {(jawSel ?? []).map((x, i) => (
+                      <span key={`${x.kind}-${x.no}-${x.jaw_id}-${i}`} className="inline-flex items-center gap-1.5 text-xs bg-teal-50 border border-teal-300 text-teal-800 rounded-lg px-2 py-1">
+                        <b className="font-mono">{x.kind === "NT" ? "NT_ID" : "J_ID"} {x.no}</b>
+                        {x.jaw_id != null && <span className="font-mono">JAW_ID: {x.jaw_id} DIA {x.dia ?? ""}</span>}
+                        <button type="button" title="外す" onClick={() => {
+                          const next = (jawSel ?? []).filter((_, j) => j !== i);
+                          setJawSel(next);
+                          const nts = [...new Set(next.filter(y => y.kind === "NT").map(y => String(y.no)))];
+                          setNt1(nts[0] ?? ""); setNt2(nts[1] ?? ""); setNt3(nts[2] ?? ""); setNt4(nts[3] ?? "");
+                        }} className="text-teal-400 hover:text-red-600">✕</button>
+                      </span>
+                    ))}
+                    {jawSel != null && jawSel.length === 0 && <span className="text-xs text-slate-400 self-center">登録なし</span>}
+                  </div>
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    段取シートの NT 欄(NT-1〜4): <span className="font-mono text-slate-600">{[nt1, nt2, nt3, nt4].map(v => v || "—").join(" / ")}</span>
+                    　選んだものは保存時に登録し、NT_ID の先頭4件を NT-1〜4 に入れます。
+                  </p>
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
@@ -2285,9 +2316,21 @@ export default function McEditPage() {
         </div>
       )}
 
+      {jawPickOpen && detail?.machiningId != null && (
+        <JawPickModal machiningId={detail.machiningId} onCancel={() => setJawPickOpen(false)}
+          onPick={p => {
+            setJawPickOpen(false);
+            const cur = jawSel ?? [];
+            if (cur.some(x => x.kind === p.kind && x.no === p.no && x.jaw_id === p.jaw_id)) return;
+            const next = [...cur, p];
+            setJawSel(next);
+            const nts = [...new Set(next.filter(y => y.kind === "NT").map(y => String(y.no)))];
+            setNt1(nts[0] ?? ""); setNt2(nts[1] ?? ""); setNt3(nts[2] ?? ""); setNt4(nts[3] ?? "");
+          }} />
+      )}
       {/* 認証モーダル */}
       {authOpen && (
-        <AuthModal isOpen={true} ncProgramId={mcId} mcProgramId={mcId} sessionType="edit" onSuccess={() => setAuthOpen(false)} onCancel={() => setAuthOpen(false)} />
+      <AuthModal isOpen={true} ncProgramId={mcId} mcProgramId={mcId} sessionType="edit" onSuccess={() => setAuthOpen(false)} onCancel={() => setAuthOpen(false)} />
       )}
 
       {/* [v095] 承認モーダル */}

@@ -1044,3 +1044,35 @@ export const clampMasterApi = {
   }),
 };
 
+
+// ── NAMA-TUME(生爪・治具) 旧ACCESS NAMA-TUME.mdb の移植 ─────────────
+export type JawKind = "NT" | "J";
+export type JawListResponse = {
+  kind: JawKind;
+  sets: [number, string | null, number | null, string][];                              // [NT_ID, CHUCK, ADDRESS, 状態]
+  steps: [number, number | null, number | null, number | null, number, string][];      // [JAW_ID, NT_ID, DIA, DEPTH, IO, REMARKS]
+  uses: [number | null, number, number | null][];                                      // [NT_ID, K_ID, JAW_ID]
+  maxJawId: number;
+};
+export type JawMcInfo = {
+  mc_id: number; drawing_no: string | null; part_name: string | null;
+  process_no: number | null; machine_code: string | null; machine_name: string | null;
+};
+export type JawByK = {
+  kind: JawKind; no: number; chuck: string | null; address: number | null; status: string;
+  jaw_id: number | null; dia: number | null; depth: number | null; io: boolean | null; remarks: string | null;
+};
+export type JawSaveRow = { jawId: number | null; del?: boolean; dia: number | null; depth: number | null; io: boolean; remarks: string; uses?: number[] };
+export type JawSaveBody = { no?: number; chuck: string; address: number | null; status: string; rows: JawSaveRow[]; juses?: number[] };
+const bearer = (token?: string | null) => (token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+export const jawsApi = {
+  list:          (kind: JawKind) => api.get<JawListResponse>(`/jaws/${kind}`),
+  machiningInfo: (kIds: number[]) => api.get<Record<number, JawMcInfo>>("/jaws/machining-info", { params: { k: kIds.join(",") } }),
+  byK:           (k: number) => api.get<JawByK[]>(`/jaws/by-k/${k}`),
+  setForK:       (k: number, items: { kind: JawKind; no: number; jaw_id: number | null }[], token?: string | null) =>
+    api.put<{ k_id: number; count: number; nt: string[] }>(`/jaws/by-k/${k}`, { items }, bearer(token)),
+  create:        (kind: JawKind, body: JawSaveBody, token?: string | null) => api.post<{ message: string }>(`/jaws/${kind}`, body, bearer(token)),
+  update:        (kind: JawKind, no: number, body: JawSaveBody, token?: string | null) => api.put<{ message: string }>(`/jaws/${kind}/${no}`, body, bearer(token)),
+  setStatus:     (kind: JawKind, no: number, body: { status: string; reason?: string; note?: string }, token?: string | null) =>
+    api.post(`/jaws/${kind}/${no}/status`, body, bearer(token)),
+};

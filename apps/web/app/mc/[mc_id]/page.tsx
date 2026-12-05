@@ -14,6 +14,7 @@ import ApprovalModal from "@/components/shared/ApprovalModal";
 import { isAgentOnline, agentPgToUsb, translateAgentError } from "@/lib/upload-agent";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import LinkifiedText from "@/components/shared/LinkifiedText";
+import McJawCard from "@/components/jaws/McJawCard";
 
 const STATUS_LABEL: Record<string, string> = {
   NEW: "新規", PENDING_APPROVAL: "未承認", APPROVED: "承認済", CHANGING: "変更中",
@@ -699,6 +700,9 @@ export default function McDetailPage() {
                 )}
               </div>
             </div>
+
+            {/* NT-ID / J-ID (NAMA-TUME 連携・追加機能) */}
+            <McJawCard machiningId={d.machiningId} />
 
             {/* 共通加工グループ */}
             <div className="bg-white rounded-xl border border-pink-200 overflow-hidden">
