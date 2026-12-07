@@ -566,9 +566,10 @@ def smoke(cfg, db_dsn_env, samples=6):
     for i in mc_ids:
         g = f"MC id={i} MCID={legacy.get(i)}"
         for s in ("", "/tooling", "/work-offsets", "/index-programs", "/work-records", "/change-history",
-                  "/setup-sheet-logs", "/files", "/pg-files-list", "/pg-file-info", "/special-sheet-check", "/print-data"):
+                  "/setup-sheet-logs", "/files", "/pg-files-list", "/special-sheet-check", "/print-data"):
             add(g, "GET", f"/mc/{i}{s}")
         add(g, "GET", f"/mc/{i}/pg-file", ok_codes=(200, 404))
+        add(g, "GET", f"/mc/{i}/pg-file-info", ok_codes=(200, 404))   # PGファイル未登録のMCは404(pg-file と同じ)
         add(g, "GET", f"/mc/{i}/drawing-images", ok_codes=(200, 404))
         add(g, "POST", f"/mc/{i}/repeat-print", "pdf", {"include_tooling": True, "include_clamp": True,
                                                          "include_drawings": True, "include_work_offsets": True,

@@ -3,6 +3,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { JawsService } from './jaws.service';
+import { JawsEnabledGuard } from './jaws-enabled';
 import type { SaveBody } from './jaws.service';
 
 /**
@@ -10,6 +11,7 @@ import type { SaveBody } from './jaws.service';
  *   閲覧・検索は認証不要(MC ダッシュボード・部品検索と同じ)。
  *   登録する・更新・廃棄・加工IDの付け替えは担当者認証(作業セッション)が必要。
  */
+@UseGuards(JawsEnabledGuard)
 @Controller('jaws')
 export class JawsController {
   constructor(private readonly jaws: JawsService) {}

@@ -115,9 +115,6 @@ export default function JawEditor({ kind, data, set, operatorName, token, onClos
       </form>
     </div>
   );
-  const step = (n: number, t: string) => (
-    <div className="flex items-center gap-2"><span className="w-6 h-6 rounded-full bg-[#1b2a41] text-white text-xs font-bold flex items-center justify-center shrink-0">{n}</span><span className="text-xs text-slate-700">{t}</span></div>
-  );
   const cols = NT ? 8 : 7;
 
   return (
@@ -128,9 +125,6 @@ export default function JawEditor({ kind, data, set, operatorName, token, onClos
           <p className="text-slate-400 text-xs mt-1">担当者: {operatorName ?? "—"} ／ 保存すると変更履歴に残ります</p>
         </div>
         <div className="overflow-y-auto flex-1 p-6">
-          <div className="grid grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5 mb-5">
-            {step(1, `上の段: ${IDL(kind)} の CHUCK・ADDRESS を直す`)}{step(2, "表: JAW_ID の行を直す・行追加・削除")}{step(3, `右下の「${isNew ? "登録する" : "更新"}」でまとめて保存`)}
-          </div>
           <div className={`grid ${NT ? "grid-cols-4" : "grid-cols-3"} gap-4 mb-5`}>
             <div><label className={lab}>{IDL(kind)}</label>
               {isNew ? <><input type="number" value={h.no} onChange={e => setH({ ...h, no: e.target.value })} className={`${inp} w-full font-mono ${!Number(h.no) ? "!border-red-500" : ""}`} />
@@ -147,9 +141,9 @@ export default function JawEditor({ kind, data, set, operatorName, token, onClos
               <input type="number" value={h.addr} onChange={e => setH({ ...h, addr: e.target.value })} className={`${inp} w-full font-mono ${chg(!isNew && h.addr !== h0.addr)}`} />
               {isNew && free.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">
                 {free.slice(0, 8).map(a => <button key={a} type="button" onClick={() => setH({ ...h, addr: String(a) })} className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-teal-300 bg-teal-50 text-teal-700 hover:bg-teal-100">@{a}</button>)}
-                <span className="text-[10px] text-slate-400 self-center">空き番地 <span className="newtag">追加</span></span></div>}
+                <span className="text-[10px] text-slate-400 self-center">空き番地</span></div>}
             </div>}
-            <div><label className={lab}>状態 <span className="newtag">追加</span></label>
+            <div><label className={lab}>状態</label>
               <select value={h.st} onChange={e => setH({ ...h, st: e.target.value })} className={`${inp} w-full bg-white ${chg(!isNew && h.st !== h0.st)}`}>
                 {Object.entries(ST).map(([k, x]) => <option key={k} value={k}>{x[0]}</option>)}
               </select>

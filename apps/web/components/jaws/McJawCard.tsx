@@ -4,15 +4,18 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { jawsApi, JawByK } from "@/lib/api";
 import { IDL, raw } from "@/lib/jaws";
+import { useJawsEnabled } from "@/lib/hooks/useJawsEnabled";
 
 export default function McJawCard({ machiningId }: { machiningId: number }) {
   const router = useRouter();
+  const enabled = useJawsEnabled();
   const [rows, setRows] = useState<JawByK[] | null>(null);
-  useEffect(() => { jawsApi.byK(machiningId).then(r => setRows(r.data)).catch(() => setRows([])); }, [machiningId]);
+  useEffect(() => { if (enabled) jawsApi.byK(machiningId).then(r => setRows(r.data)).catch(() => setRows([])); }, [machiningId, enabled]);
+  if (!enabled) return null;
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-hidden" data-testid="mc-jaw-card">
       <div className="bg-slate-50 px-4 py-2 border-b border-slate-200 flex items-center gap-2">
-        <span className="text-xs font-bold text-slate-600">NT-ID / J-ID</span><span className="newtag">追加</span>
+        <span className="text-xs font-bold text-slate-600">NT-ID / J-ID</span>
         <span className="text-[10px] text-slate-400 ml-auto">この加工ID(K_ID)を登録している NT_ID / J_ID</span>
       </div>
       <div className="divide-y divide-slate-100">

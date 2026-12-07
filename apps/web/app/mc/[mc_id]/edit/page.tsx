@@ -6,6 +6,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation";
 import { mcApi, mcFilesApi, machinesApi, usersApi, clampMasterApi, McDetail, Machine, UserInfo, jawsApi } from "@/lib/api";
 import JawPickModal, { JawPick } from "@/components/jaws/JawPickModal";
+import { useJawsEnabled } from "@/lib/hooks/useJawsEnabled";
 import { toJstDateString, toJstDateTimeString } from "@/lib/dateUtils";
 import ProgramFileViewer from "@/components/shared/ProgramFileViewer";
 import { StatusBadge } from "@/components/nc/StatusBadge";
@@ -239,6 +240,16 @@ export default function McEditPage() {
   const [jawSel,  setJawSel]  = useState<JawPick[] | null>(null);
   const jawSel0Ref = React.useRef<string>("");
   const [jawPickOpen, setJawPickOpen] = useState(false);
+  const jawsEnabled = useJawsEnabled();   // group インスタンスでは false(従来の NT-1〜4 自由入力のまま)
+  const jawMachiningId = detail?.machiningId;
+  useEffect(() => {
+    if (!jawsEnabled || !jawMachiningId) return;
+    jawsApi.byK(jawMachiningId).then(r => {
+      const list: JawPick[] = r.data.map(x => ({ kind: x.kind, no: x.no, jaw_id: x.jaw_id, chuck: x.chuck, address: x.address, dia: x.dia, depth: x.depth, remarks: x.remarks }));
+      jawSel0Ref.current = JSON.stringify(list.map(x => [x.kind, x.no, x.jaw_id]));
+      setJawSel(list);
+    }).catch(() => setJawSel([]));
+  }, [jawsEnabled, jawMachiningId]);
   // クランプアイテムモーダル
   const [clampModalOpen, setClampModalOpen] = useState(false);
   const [clampVise,      setClampVise]      = useState("");
@@ -486,13 +497,6 @@ export default function McEditPage() {
       setNt2((d as any).nt2 ?? "");
       setNt3((d as any).nt3 ?? "");
       setNt4((d as any).nt4 ?? "");
-      if (d.machiningId) {
-        jawsApi.byK(d.machiningId).then(r => {
-          const list: JawPick[] = r.data.map(x => ({ kind: x.kind, no: x.no, jaw_id: x.jaw_id, chuck: x.chuck, address: x.address, dia: x.dia, depth: x.depth, remarks: x.remarks }));
-          jawSel0Ref.current = JSON.stringify(list.map(x => [x.kind, x.no, x.jaw_id]));
-          setJawSel(list);
-        }).catch(() => setJawSel([]));
-      }
       setNote(d.note ?? "");
       setProcessNo(d.mcProcessNo != null ? String(d.mcProcessNo) : "");
       if (originalNoteRef.current === null) originalNoteRef.current = d.note ?? "";
@@ -1027,7 +1031,7 @@ export default function McEditPage() {
       } as any, token);
       pgCreatedByDirtyRef.current = false;
       // NT-ID / J-ID: 選択が変わったときだけ登録し直す(nt1〜nt4 もサーバ側で同期)
-      if (jawSel && detail?.machiningId && JSON.stringify(jawSel.map(x => [x.kind, x.no, x.jaw_id])) !== jawSel0Ref.current) {
+      if (jawsEnabled && jawSel && detail?.machiningId && JSON.stringify(jawSel.map(x => [x.kind, x.no, x.jaw_id])) !== jawSel0Ref.current) {
         await jawsApi.setForK(detail.machiningId, jawSel.map(x => ({ kind: x.kind, no: x.no, jaw_id: x.jaw_id })), token);
         jawSel0Ref.current = JSON.stringify(jawSel.map(x => [x.kind, x.no, x.jaw_id]));
       }
@@ -1426,9 +1430,24 @@ export default function McEditPage() {
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
                   </div>
                 </div>
+                {jawsEnabled === false ? (
+                <div>
+                  <label className="text-xs font-bold text-slate-500 block mb-1">{tr("mcEditUi.ntLabel", "NT-1〜4")}</label>
+                  <div className="grid grid-cols-4 gap-2">
+                    <input value={nt1} onChange={e => setNt1(e.target.value)} data-fi="true" placeholder="NT-1"
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
+                    <input value={nt2} onChange={e => setNt2(e.target.value)} data-fi="true" placeholder="NT-2"
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
+                    <input value={nt3} onChange={e => setNt3(e.target.value)} data-fi="true" placeholder="NT-3"
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
+                    <input value={nt4} onChange={e => setNt4(e.target.value)} data-fi="true" placeholder="NT-4"
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-400 focus:outline-none" />
+                  </div>
+                </div>
+                ) : jawsEnabled ? (
                 <div data-testid="mc-jaw-pick">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-bold text-slate-500">NT-ID / J-ID <span className="newtag">追加</span></label>
+                    <label className="text-xs font-bold text-slate-500">NT-ID / J-ID</label>
                     <button type="button" onClick={() => setJawPickOpen(true)} disabled={jawSel == null}
                       className="text-xs px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-300 rounded-lg font-medium disabled:opacity-50">＋ NT-ID / J-ID を選択</button>
                   </div>
@@ -1452,6 +1471,7 @@ export default function McEditPage() {
                     　選んだものは保存時に登録し、NT_ID の先頭4件を NT-1〜4 に入れます。
                   </p>
                 </div>
+                ) : null}
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-bold text-slate-500">{tr("mcEditUi.clampLabel", "クランプ")}</label>

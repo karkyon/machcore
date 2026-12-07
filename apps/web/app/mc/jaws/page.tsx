@@ -11,6 +11,7 @@ import { jawsApi, JawKind, JawMcInfo } from "@/lib/api";
 import { CH_DIA, IDL, IDL_SEARCH, JW, ST, JawData, JawSet, buildJawData, raw, searchJaws } from "@/lib/jaws";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useJawsEnabled } from "@/lib/hooks/useJawsEnabled";
 
 const field = "w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400";
 const segBtn = (on: boolean) => `flex-1 px-1 py-1 rounded text-xs font-bold ${on ? "bg-slate-700 text-white" : "text-slate-500 hover:bg-slate-100"}`;
@@ -20,6 +21,23 @@ type Form = { no: string; k: string; ch: string; dia: string; tol: string; txt: 
 const emptyForm = (kind: JawKind): Form => ({ no: "", k: "", ch: "", dia: "", tol: kind === "NT" ? "2" : "5", txt: "", oth: false, all: false });
 
 export default function JawsPage() {
+  const enabled = useJawsEnabled();
+  if (enabled === false) return <JawsDisabled />;
+  if (enabled == null) return null;
+  return <JawsPageBody />;
+}
+
+function JawsDisabled() {
+  const router = useRouter();
+  return (
+    <div className="h-screen flex flex-col items-center justify-center gap-4 bg-slate-50">
+      <p className="text-sm text-slate-500">ページが見つかりません</p>
+      <button onClick={() => router.push("/mc")} className="text-xs bg-slate-700 hover:bg-slate-600 text-white font-bold px-3 py-1.5 rounded-lg">← ダッシュボードへ</button>
+    </div>
+  );
+}
+
+function JawsPageBody() {
   const router = useRouter();
   const { token, operator, isAuthenticated, logout } = useAuth();
   const [kind, setKind] = useState<JawKind>("NT");
@@ -146,7 +164,7 @@ export default function JawsPage() {
             </div>
             <div><label htmlFor="qNo" className="text-sm font-bold text-slate-700 block mb-1">{IDL_SEARCH(kind)}で検索する</label>
               <input id="qNo" type="number" value={form.no} onChange={e => setF({ no: e.target.value })} className={field} /></div>
-            <div><label htmlFor="qK" className="text-sm font-bold text-slate-700 block mb-1">加工ID(K_ID)で検索する <span className="newtag">追加</span></label>
+            <div><label htmlFor="qK" className="text-sm font-bold text-slate-700 block mb-1">加工ID(K_ID)で検索する</label>
               <input id="qK" type="number" value={form.k} onChange={e => setF({ k: e.target.value })} className={field} /></div>
             <div className="border-t border-slate-100 pt-2">
               <div className="text-sm font-bold text-slate-700 mb-2">生爪を検索する</div>
@@ -165,7 +183,7 @@ export default function JawsPage() {
                     <select value={form.tol} onChange={e => setF({ tol: e.target.value }, true)} className="w-[74px] shrink-0 border border-slate-300 rounded-lg px-1 py-1.5 text-sm bg-white">
                       {["1", "2", "3", "5", "10"].map(v => <option key={v} value={v}>±{v}</option>)}
                     </select></div></div>
-                <div><label htmlFor="qTxt" className="text-sm font-bold text-slate-700 block mb-1">REMARKS <span className="newtag">追加</span></label>
+                <div><label htmlFor="qTxt" className="text-sm font-bold text-slate-700 block mb-1">REMARKS</label>
                   <input id="qTxt" type="text" value={form.txt} onChange={e => setF({ txt: e.target.value })} className={field} /></div>
                 <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={form.oth} onChange={e => setF({ oth: e.target.checked }, true)} className="accent-teal-600" />条件に合わない JAW_ID も表示</label>
                 <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={form.all} onChange={e => setF({ all: e.target.checked }, true)} className="accent-teal-600" />廃棄・所在不明も表示</label>
@@ -229,7 +247,7 @@ export default function JawsPage() {
                 <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${(ST[sel.st] ?? ST.A)[1]}`}>{(ST[sel.st] ?? ST.A)[0]}</span>
                 <span className="ml-auto flex gap-2">
                   <button onClick={() => needAuth({ type: "edit", no: sel.no })} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white">編集</button>
-                  {sel.st === "A" && <button onClick={() => needAuth({ type: "disc", no: sel.no })} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200">廃棄にする <span className="newtag">追加</span></button>}
+                  {sel.st === "A" && <button onClick={() => needAuth({ type: "disc", no: sel.no })} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200">廃棄にする</button>}
                 </span>
               </div>
               <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-4">

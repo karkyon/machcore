@@ -817,6 +817,10 @@ def ensure_instance_settings(env, cfg, rep, other_cfg):
         except Exception as e:
             rep.add("WARN", "UploadAgent 配布先を分離できませんでした",
                     f"{d}: {e}。sudo install -d -o karkyon -g karkyon {d} を実行後、再度 deploy してください")
+    # NAMA-TUME(生爪・治具): group では使わない(画面とAPIを隠すだけ。データは残す)
+    if env == "group" and ev.get("JAWS_ENABLED", "").lower() != "false":
+        set_env_value(envf, "JAWS_ENABLED", "false")
+        rep.add("OK", "NAMA-TUME を隠す(group)", "apps/api/.env JAWS_ENABLED=false")
     # Web の API 転送先(ビルド時に焼き込み)
     wf = repo / "apps" / "web" / ".env.production"
     if read_env_file(wf).get("API_PORT") != str(cfg["api_port"]):
