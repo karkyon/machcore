@@ -637,7 +637,7 @@ export default function PdfEditorPage() {
                           y={svgY + Math.min(es * 0.85, 9) + 1}
                           fontSize={Math.min(es * 0.85, 9)}
                           fill={isSel ? "#0c4a6e" : "#1e3a5f"}
-                          fontFamily="sans-serif"
+                          style={{ fontFamily: "Arial, var(--font-ja), sans-serif" }}
                           fontWeight="bold"
                           pointerEvents="none"
                         >

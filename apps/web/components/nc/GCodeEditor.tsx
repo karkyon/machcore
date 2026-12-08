@@ -30,7 +30,7 @@ const gcodeLanguage = StreamLanguage.define({
 
 // ── テーマ ────────────────────────────────────────────────────
 const gcodeTheme = EditorView.theme({
-  "&": { fontSize: "13px", fontFamily: "'Consolas','Monaco',monospace", height: "100%" },
+  "&": { fontSize: "13px", fontFamily: "'Consolas','Monaco',var(--font-ja-mono),var(--font-ja),monospace", height: "100%" },
   ".cm-scroller": { overflow: "auto", height: "100%" },
   ".cm-content": { padding: "4px 0", minHeight: "100%" },
   ".cm-gutters": { background: "#0f172a", borderRight: "1px solid #1e293b", color: "#334155" },

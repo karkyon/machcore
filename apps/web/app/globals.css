@@ -1,15 +1,28 @@
 @import "tailwindcss";
 
+/*
+ * 日本語フォントの指定(全画面共通)。
+ * 以前は body が Arial, Helvetica, sans-serif だけで、Geist も latin のみだったため、
+ * 日本語の字形は端末の既定フォント任せになり、環境によっては中国語(簡体字)フォント
+ * (WenQuanYi Zen Hei / Noto Sans CJK SC 等)の字形で表示されていた。
+ * 段取シート印刷(nc.service.ts の IPAゴシック指定)と同じ考え方で、日本語フォントを明示する。
+ *   英数字: 従来どおり Arial / Geist / Geist Mono
+ *   日本語: Mac=ヒラギノ, Windows=メイリオ→游ゴシック→BIZ UDPゴシック, Linux/サーバ=IPAゴシック→Noto Sans CJK JP
+ * 中国語フォント(SC/TC, WenQuanYi, Microsoft YaHei, SimSun 等)は指定しない。
+ */
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --font-ja: "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, "Yu Gothic UI", "Yu Gothic", "BIZ UDPGothic",
+             "IPAPGothic", "IPAGothic", "Noto Sans CJK JP", "Noto Sans JP";
+  --font-ja-mono: "BIZ UDGothic", "MS Gothic", "IPAGothic", "Noto Sans Mono CJK JP";
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), var(--font-ja), sans-serif;
+  --font-mono: var(--font-geist-mono), var(--font-ja-mono), var(--font-ja), monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +35,6 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Arial, Helvetica, var(--font-ja), sans-serif;
 }
 

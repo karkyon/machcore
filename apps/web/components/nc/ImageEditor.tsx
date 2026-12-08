@@ -85,7 +85,8 @@ export default function ImageEditor({ imageUrl, fileId, ncId, processingId, toke
     if (tool === "text") {
       const txt = new fabric.IText(tr("imageEditor.defaultTextLabel","テキスト"), {
         left: x, top: y, fontSize: 20, fill: color,
-        fontFamily: "sans-serif", fontWeight: "bold",
+        // canvas(fabric)にはCSS変数が効かないため日本語フォントを直接指定(中国語字形を避ける)
+        fontFamily: 'Arial, Meiryo, "Yu Gothic", "Hiragino Sans", "IPAPGothic", "Noto Sans CJK JP", sans-serif', fontWeight: "bold",
         stroke: "#000", strokeWidth: 0.5,
       });
       canvas.add(txt);
