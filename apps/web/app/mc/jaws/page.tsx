@@ -209,7 +209,7 @@ function JawsPageBody() {
                 <div key={s.no} className="border-b-2 border-slate-300 cursor-pointer" data-no={s.no} onClick={() => { setSelNo(s.no); setSelStep(null); }}>
                   <div className={`px-4 py-2 ${selNo === s.no ? "bg-teal-50" : "bg-green-50"} flex items-center gap-2.5 border-b border-slate-200`}>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-violet-100 text-violet-700 font-mono shrink-0">{IDL(kind)} {s.no}</span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-700 shrink-0">CHUCK {raw(s.chuck)}</span>
+                    {s.chuck != null && s.chuck !== "" && <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-700 shrink-0">CHUCK {raw(s.chuck)}</span>}
                     {kind === "NT" && <span className="font-mono text-xs text-slate-500 shrink-0">ADDRESS: @{raw(s.addr)}</span>}
                     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${st[1]}`}>{st[0]}</span>
                     <span className="ml-auto text-[11px] text-slate-500 shrink-0">加工ID <b className="text-slate-700">{s.uses.length}</b></span>
@@ -243,7 +243,7 @@ function JawsPageBody() {
             <div className="space-y-4 max-w-[760px]">
               <div className="flex items-center gap-3 flex-wrap">
                 <span className="font-mono font-bold text-teal-700 text-xl">{IDL(kind)} {sel.no}</span>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-700">CHUCK {raw(sel.chuck)}</span>
+                {sel.chuck != null && sel.chuck !== "" && <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-700">CHUCK {raw(sel.chuck)}</span>}
                 <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${(ST[sel.st] ?? ST.A)[1]}`}>{(ST[sel.st] ?? ST.A)[0]}</span>
                 <span className="ml-auto flex gap-2">
                   <button onClick={() => needAuth({ type: "edit", no: sel.no })} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white">編集</button>

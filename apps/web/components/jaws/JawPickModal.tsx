@@ -74,7 +74,7 @@ export default function JawPickModal({ machiningId, onPick, onCancel }: { machin
                       <span className="font-mono text-xs text-slate-500">DEPTH {raw(r.p.depth)}</span>
                       <span className="font-mono text-[10px] text-slate-400">JAW_ID: {r.p.jaw_id}</span>
                       <span className="font-mono text-xs text-slate-400">ADDRESS: @{raw(r.p.address)}</span>
-                    </> : <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-700">CHUCK {raw(r.p.chuck)}</span>}
+                    </> : (r.p.chuck ? <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-700">CHUCK {raw(r.p.chuck)}</span> : null)}
                     <span className="text-xs text-slate-500 truncate min-w-0 flex-1">{r.p.remarks}</span>
                     {r.d != null && <span className="font-mono text-[10px] text-amber-600">Δ{r.d.toFixed(2)}</span>}
                   </button>);

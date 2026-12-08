@@ -24,7 +24,7 @@ export default function McJawCard({ machiningId }: { machiningId: number }) {
           : rows.map((r, i) => (
             <div key={i} className="px-4 py-3 flex items-center gap-3 flex-wrap">
               <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-violet-100 text-violet-700 font-mono">{IDL(r.kind)} {r.no}</span>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-700">CHUCK {raw(r.chuck)}</span>
+              {r.chuck != null && r.chuck !== "" && <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-100 text-teal-700">CHUCK {raw(r.chuck)}</span>}
               {r.kind === "NT" && <span className="font-mono text-xs text-slate-500">ADDRESS: @{raw(r.address)}</span>}
               {r.status !== "A" && <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${r.status === "D" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>{r.status === "D" ? "廃棄" : "所在不明"}</span>}
               {r.jaw_id != null && <span className="text-xs text-slate-700"><b className="font-mono">JAW_ID: {r.jaw_id}</b> DIA <span className="font-mono font-bold">{raw(r.dia)}</span> DEPTH <span className="font-mono">{raw(r.depth)}</span> IO <input type="checkbox" disabled checked={!!r.io} readOnly className="accent-slate-700 align-middle" /></span>}
