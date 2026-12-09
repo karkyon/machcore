@@ -59,4 +59,12 @@ describe('parseToolingProgram', () => {
       'N60|DRILL|DR8||D1|6639|',
     ]);
   });
+
+  it('シーメンス: T 欄(10文字まで)に入らない長い工具名は T 欄に入れず工具名へ(保存エラー防止)', () => {
+    const rows = parse('T="DRILL_D6.8_LONGNAME"\nM6\nD1\nL201\nM30').items;
+    const r = rows.find((i: any) => i.dia_offset_no === 'D1');
+    expect(r.t_no).toBeNull();
+    expect(r.tool_name).toBe('DRILL_D6.8_LONGNAME');
+    expect(rows.every((i: any) => !i.t_no || String(i.t_no).length <= 10)).toBe(true);
+  });
 });

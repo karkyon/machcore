@@ -1229,13 +1229,21 @@ export class McService {
         }
         // 主行
         const mainSub  = curN.subs[0]      ?? null;
-        const mainNote = curN.comments[0]  ?? null;
+        let mainNote = curN.comments[0]  ?? null;
+        // [No.56/107] T 欄は10文字まで(mc_tooling.t_no varchar(10))。シーメンスの T="長い工具名" は
+        //   そのままだと保存時にエラーになるため、T 欄には入れず工具名(空なら)かコメントに回す
+        let tNo = curN.t, tName = curN.tool_name;
+        if (tNo && tNo.length > 10) {
+          if (!tName) tName = tNo.slice(0, 100);
+          else if (!mainNote) mainNote = tNo;
+          tNo = null;
+        }
         const eIdx = finalEntries.length;
         finalEntries.push({
           raw_program_line: curN.raw,
           tool_no:          curN.tool_no,
-          t_no:             curN.t,
-          tool_name:        curN.tool_name,
+          t_no:             tNo,
+          tool_name:        tName,
           length_offset_no: curN.h,
           dia_offset_no:    curN.d,
           d_value_content:  curN.d_value,
@@ -1243,7 +1251,7 @@ export class McService {
           note:             mainNote,
           sort_order:       0,
         });
-        if (curN.t) tNosForShift.push({ idx: eIdx, val: curN.t });
+        if (tNo) tNosForShift.push({ idx: eIdx, val: tNo });
         // 追加行（空欄圧縮: 2番目以降のSUBとコメントを独立行に）
         const maxExtra = Math.max(curN.subs.length - 1, curN.comments.length - 1);
         for (let i = 0; i < maxExtra; i++) {
