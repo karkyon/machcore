@@ -236,6 +236,13 @@ def staff_uid(staff_map, raw):
 def verify_nc_programs(mcc, pgc, staff_map, rep, cutoff, nc_cut=None):
     mcc.execute("SELECT K_id, Reco_P FROM ACC_Lathe")
     reco = {int(r[0]): r[1] for r in mcc.fetchall() if r[0] is not None}
+    # [No.94] 共通加工追加で結び付けたNC情報の登録者は、その共通加工追加をした人(nc_full_import_v2.py と同じ規則)
+    mcc.execute("""SELECT NC_id, Out_Op FROM ACC_History
+                   WHERE Out_Cont LIKE '%共通加工追加%' AND NC_id IS NOT NULL AND Out_Date IS NOT NULL
+                   ORDER BY NC_id, Out_Date""")
+    common_add = {}
+    for _ncid, _op in mcc.fetchall():
+        common_add.setdefault(int(_ncid), _op)
     mcc.execute("""SELECT K_id, In_Cont, In_Date, In_Op FROM ACC_History
                    WHERE In_Cont IS NOT NULL ORDER BY K_id, In_Date DESC""")
     latest_appr = {}
@@ -252,7 +259,7 @@ def verify_nc_programs(mcc, pgc, staff_map, rep, cutoff, nc_cut=None):
     edited_ops = {r[0] for r in pgc.fetchall()}
     for pid, ncid, kid, reg, appr, status, reg_at, appr_at in rows:
         edited = pid in edited_ops or (reg_at and reg_at > cutoff) or (appr_at and appr_at > cutoff)
-        rp = reco.get(kid)
+        rp = common_add[int(ncid)] if ncid is not None and int(ncid) in common_add else reco.get(kid)
         rep.add("NC加工", "登録者", f"NC_id={ncid}", rp, staff_uid(staff_map, rp), reg, edited)
         ap = latest_appr.get(kid) if status == "APPROVED" else None
         rep.add("NC加工", "承認者", f"NC_id={ncid}", ap, staff_uid(staff_map, ap), appr, edited)

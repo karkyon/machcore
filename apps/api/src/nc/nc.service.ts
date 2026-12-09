@@ -1840,11 +1840,24 @@ private buildSetupSheetHtml(data: any, opts: any): string {
   // ── [v066] ②③ プログラムファイル一覧・個別読み書き(nc_filesテーブル利用) ──
   // 既存のgetPgFile/savePgFile/downloadPgFileは旧resolvePgFilePath方式のまま維持し、
   // こちらはPHASE5で投入済みのnc_filesレコードを直接使う新方式として追加する。
-  async listPgFilesNc(ncProgramId: number) {
-    const recs = await this.prisma.ncFile.findMany({
-      where:   { ncProgramId, fileType: 'PROGRAM' as any, isDeleted: false },
-      orderBy: [{ originalName: 'asc' }],
+  /** [No.92] NC情報のプログラムファイル。そのNC情報に無いときは、同じ加工ID(K_id)の別のNC情報
+   *  (共通部品。新システムで共通登録したNC情報にはファイルが付かない)のファイルを使う。 */
+  private async findPgFileRecsNc(ncProgramId: number) {
+    const where = { fileType: 'PROGRAM' as any, isDeleted: false };
+    const own = await this.prisma.ncFile.findMany({ where: { ...where, ncProgramId }, orderBy: [{ originalName: 'asc' }] });
+    if (own.length > 0) return own;
+    const prog = await this.prisma.ncProgram.findUnique({ where: { id: ncProgramId }, select: { machiningId: true } });
+    if (!prog?.machiningId) return own;
+    const shared = await this.prisma.ncFile.findMany({
+      where:   { ...where, ncProgram: { machiningId: prog.machiningId } },
+      orderBy: [{ originalName: 'asc' }, { id: 'asc' }],
     });
+    const seen = new Set<string>();
+    return shared.filter(r => (seen.has(r.filePath) ? false : (seen.add(r.filePath), true)));
+  }
+
+  async listPgFilesNc(ncProgramId: number) {
+    const recs = await this.findPgFileRecsNc(ncProgramId);
     return recs.map(r => ({
       id:            r.id,
       original_name: r.originalName,
@@ -1892,10 +1905,7 @@ private buildSetupSheetHtml(data: any, opts: any): string {
    * アップロード時にNcFileへ保存済みのfolderNameをそのまま使う(MC側と同一のフォルダ判定思想)。
    */
   async getPgFileInfoNc(ncProgramId: number): Promise<{ files: Array<{ name: string; folderName?: string; content: string }> } | null> {
-    const recs = await this.prisma.ncFile.findMany({
-      where:   { ncProgramId, fileType: 'PROGRAM' as any, isDeleted: false },
-      orderBy: [{ originalName: 'asc' }],
-    });
+    const recs = await this.findPgFileRecsNc(ncProgramId);
     if (recs.length === 0) return null;
 
     // v094バグ修正: NCにはMC側のような複数ファイルフォルダ構成は存在せず、

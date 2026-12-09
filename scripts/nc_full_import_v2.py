@@ -371,6 +371,21 @@ def phase1(pg, dry_run=False):
     lathe_reco = {int(r[0]): (r[1], r[2]) for r in ssc.fetchall() if r[0] is not None}
     log(f"ACC_Lathe Reco_P/Reco_D取得: {len(lathe_reco)}件(K_id単位)")
 
+    # [No.94] 共通加工追加で後から部品に結び付けたNC情報(例: A01 の加工データを A03 で供用)は、
+    #   ACC_Lathe.Reco_D(加工データを最初に登録した日)ではなく、その部品に共通加工追加した日・人を
+    #   入力日・オペレーターにする。旧 ACC_History の Out_Cont「印刷  共通加工追加」行(NC_id 単位)が
+    #   共通加工追加した記録。同じ NC_id に複数あれば最も古い行を使う。
+    ssc.execute("""
+        SELECT NC_id, Out_Op, Out_Date
+        FROM ACC_History
+        WHERE Out_Cont LIKE '%共通加工追加%' AND NC_id IS NOT NULL AND Out_Date IS NOT NULL
+        ORDER BY NC_id, Out_Date
+    """)
+    common_add = {}
+    for _ncid, _op, _dt in ssc.fetchall():
+        common_add.setdefault(int(_ncid), (_op, _dt))
+    log(f"共通加工追加の履歴: {len(common_add)}件(NC_id単位。入力日・オペレーターに使う)")
+
     ssc.execute("""
         SELECT NC_id, B_id, K_id
         FROM ACC_NC
@@ -399,6 +414,8 @@ def phase1(pg, dry_run=False):
                 continue
 
             rp, rd_ = lathe_reco.get(kid_i, (None, None))
+            if int(ncid) in common_add:
+                rp, rd_ = common_add[int(ncid)]
 
             registered_by = staff_uid(staff_id_map, rp)  # users に無ければ空欄(管理者で代替しない: No.41)
             registered_at = to_jst_utc(rd_) if rd_ else datetime(2005, 1, 1)
@@ -969,6 +986,31 @@ def _nc_safe_rmtree_and_mkdir(dst_dir, label):
     os.makedirs(str(dst_dir), exist_ok=True)
 
 
+_nc_dir_cache = {}
+
+
+def _nc_find_program_file(src_dir, file_name):
+    """[No.92] folder/file_name が無いときの代わりを探す。
+    ① 名前の大文字・小文字だけが違うファイル ② 拡張子を除いた名前が file_name と同じファイル(1件に決まるときだけ)。
+    見つからなければ None"""
+    if not file_name:
+        return None
+    if src_dir not in _nc_dir_cache:
+        try:
+            _nc_dir_cache[src_dir] = [p for p in src_dir.iterdir() if p.is_file()]
+        except Exception:
+            _nc_dir_cache[src_dir] = []
+    files = _nc_dir_cache[src_dir]
+    lc = file_name.lower()
+    same = [p for p in files if p.name.lower() == lc]
+    if len(same) == 1:
+        return same[0]
+    stem = [p for p in files if p.stem.lower() == lc and p.suffix]
+    if len(stem) == 1:
+        return stem[0]
+    return None
+
+
 def phase5(pg, dry_run=False):
     section("PHASE 5: NCプログラムファイル移行 (folder_name配下 -> K_idフォルダへ)")
     import shutil as _shutil
@@ -1025,6 +1067,12 @@ def phase5(pg, dry_run=False):
         #   folder_name(A,B,C...)は複数K_idが共有する親フォルダ。
         #   各K_idが使うファイルはnc_machining_details.file_nameで一意に特定できる。
         src_file = SRC_NC_PRG / str(folder_name).strip() / str(file_name).strip()
+        if not src_file.exists():
+            # [No.92] 大文字・小文字の違い(MC側 PHASE7 と同じ)と、拡張子の有無の違い(file_name「17028」⇔ 実ファイル「17028.NC」等)で
+            #   見つからず nc_files が作られないため、PGビューアが空になっていた。同じフォルダの中で1件に決まるときだけ使う。
+            _alt = _nc_find_program_file(SRC_NC_PRG / str(folder_name).strip(), str(file_name).strip())
+            if _alt is not None:
+                src_file = _alt
         if not src_file.exists():
             notfound += 1
             if notfound <= 10:
