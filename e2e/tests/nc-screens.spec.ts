@@ -54,6 +54,21 @@ test.describe('NC画面', () => {
     const notice = page.getByTestId('pg-viewer-notice');
     if (await notice.count()) await expect(notice).toContainText(/登録されていません|読み込めませんでした/);
   });
+
+  test('No.92 PGビューア: 自分のNCに登録が無くても、同じ加工ID(共通加工)のNCに登録されたプログラムを表示', async ({ page }) => {
+    // 自分(p)には PROGRAM が無く、同じ machining_id の別NC(o)には実在する PROGRAM があるもの
+    const r = await one<any>(`
+      SELECT p.id, f.original_name FROM nc_programs p
+      JOIN nc_programs o ON o.machining_id = p.machining_id AND o.id <> p.id
+      JOIN nc_files f ON f.nc_program_id = o.id AND f.file_type='PROGRAM' AND NOT f.is_deleted
+      WHERE NOT EXISTS (SELECT 1 FROM nc_files g WHERE g.nc_program_id=p.id AND g.file_type='PROGRAM' AND NOT g.is_deleted)
+      ORDER BY p.id DESC LIMIT 1`);
+    test.skip(!r, '共通加工で自分だけPGファイルが無いNCが無い');
+    await page.goto(`/nc/${r.id}`);
+    await page.getByRole('button', { name: /プログラムファイルを参照/ }).click();
+    await expect(page.getByTestId('pg-viewer-notice')).toHaveCount(0);
+    await expect(page.locator('textarea').first()).toHaveValue(/\S/);
+  });
 });
 
 test.describe('作業記録', () => {

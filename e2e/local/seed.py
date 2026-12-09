@@ -54,6 +54,9 @@ for kid,pid,mac,pl,fn,o,ca,cl,appr in ncs:
     A(f"INSERT INTO nc_programs(id,part_id,machining_id,status,registered_by,approved_by,approved_at,registered_at,legacy_nc_id,updated_at) VALUES ({kid},{pid},{kid},'APPROVED',6,{a},'2008-09-25 09:00:00',{kid},now());")
 for i,(pt,sh,ho,nr,nt) in enumerate([('外径/荒','□',None,'0.8','M00～逆付け'),('外径/荒','□',None,'0.8',None),('端面/溝','8 巾',None,'0.8','京セラ KFMSR2525M 105160-8'),('外径/仕','◇',None,'0.4','角度付バイト φ176 0ネライにする事')]):
     A(f"INSERT INTO nc_tools(machining_id,sort_order,process_type,chip_model,holder_model,nose_r,note,updated_at) VALUES (8177,{i+1},{q(pt)},{q(sh)},{q(ho)},{q(nr)},{q(nt)},now());")
+# [No.92] 共通加工(同じK_id)の別部品: 自分のNCにはPGファイルが無く、同じK_idの元NC(8177)にだけ登録がある
+A("INSERT INTO nc_programs(id,part_id,machining_id,status,registered_by,registered_at,updated_at) VALUES (8178,1,8177,'APPROVED',6,'2009-04-01 09:00:00',now());")
+A("INSERT INTO nc_files(nc_program_id,file_type,original_name,stored_name,mime_type,file_path,file_size,pg_role,uploaded_by) VALUES (8177,'PROGRAM','27981','27981','text/plain','/tmp/machcore-e2e-storage/NC/files/27981',40,'MAIN',1);")
 for t in ('users','machines','parts','mc_programs','nc_programs'):
     A(f"SELECT setval(pg_get_serial_sequence('{t}','id'),(SELECT max(id) FROM {t}));")
 print("\n".join(out))

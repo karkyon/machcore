@@ -12,6 +12,7 @@ H=$(cd ../apps/api && node -e "require('bcrypt').hash('Test@1234',10).then(h=>co
 python3 local/seed.py "$H" | psql "$DB" -q -v ON_ERROR_STOP=1 >/dev/null
 P=$(cd ../apps/api && node -e "require('bcrypt').hash('E2e@Test#2026',10).then(h=>console.log(h))")
 mkdir -p /tmp/machcore-e2e-storage/MC/files /tmp/machcore-e2e-storage/NC/files
+printf 'O6901(E2E K_ID 8177)\nN1(OD)\nT0101\nM30\n%%\n' > /tmp/machcore-e2e-storage/NC/files/27981
 psql "$DB" -q -v ON_ERROR_STOP=1 -v pw_hash="$P" -v storage=/tmp/machcore-e2e-storage -f prepare.sql
 E2E_DB_URL="$DB" E2E_RESULT_JSON=results/result.json npx playwright test "$@" || true
 node summarize.mjs results/result.json results/summary.json

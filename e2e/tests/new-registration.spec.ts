@@ -9,6 +9,9 @@ const label = (m: { code: string; name: string }) => norm(m.code) === norm(m.nam
 
 async function pickPart(page: any) {
   const p = await one<any>(`SELECT drawing_no FROM parts WHERE is_active ORDER BY id DESC LIMIT 1`);
+  // 画面の準備(hydration)前に入力すると消えるため、見出しが出てから入力する
+  await expect(page.getByRole('heading', { name: '① 部品を選択' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
   await page.getByPlaceholder('検索ワード').fill(p.drawing_no);
   await page.getByPlaceholder('検索ワード').press('Enter');
   await page.getByRole('button', { name: new RegExp(p.drawing_no.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click();
