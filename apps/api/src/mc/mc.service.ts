@@ -947,6 +947,15 @@ export class McService {
     /** アドレス + 数字を抽出。例: "H1T2" → H="H1", T="T2" */
     const extractAddr = (str: string, addr: string): string | null => {
       const upper = str.toUpperCase();
+      // [No.56/107] シーメンスでは TRAORI・CHF= 等の英字の途中の文字を拾わないよう、英字の直後でない位置だけを見る
+      if (siemens) {
+        if (addr.toUpperCase() === 'T') {
+          const q = str.match(/(?:^|[^A-Za-z_])T\s*=\s*"([^"]+)"/);
+          if (q) return q[1].trim();
+        }
+        const m = upper.match(new RegExp(`(?:^|[^A-Z_])${addr.toUpperCase()}\\s*=?\\s*(\\d+)`));
+        return m ? `${addr.toUpperCase()}${m[1]}` : null;
+      }
       const idx   = upper.indexOf(addr.toUpperCase());
       if (idx === -1) return null;
       let digits = '';
@@ -975,6 +984,15 @@ export class McService {
           return digits;
         }
       }
+      // [No.56/107] シーメンスのサブプログラム呼出し: L6645 / CALL "6645" / EXTCALL "xxx" / 行に番号だけ("6645" P2)
+      if (siemens) {
+        const mL = upper.match(/(?:^|[^A-Z0-9_])L(\d{3,})(?!\d)/);
+        if (mL) return mL[1];
+        const mC = body.match(/(?:^|[^A-Za-z0-9_])(?:EXT|M)?CALL\s*"?([A-Za-z0-9_]+)(?:\.(?:SPF|MPF))?"?/i);
+        if (mC) return mC[1];
+        const mB = body.trim().match(/^"?(\d{3,})(?:\.SPF)?"?(?:\s+P\d+)?$/i);
+        if (mB) return mB[1];
+      }
       return null;
     };
 
@@ -996,12 +1014,63 @@ export class McService {
       comment:  string | null;
     }
 
+    /** 括弧・ダブルクォートの外にある最初の「;」の位置（なければ -1） */
+    const indexOfSemicolon = (str: string): number => {
+      let depth = 0; let inQ = false;
+      for (let i = 0; i < str.length; i++) {
+        const c = str[i];
+        if (c === '"') inQ = !inQ;
+        else if (!inQ && c === '(') depth++;
+        else if (!inQ && c === ')') depth = Math.max(0, depth - 1);
+        else if (!inQ && depth === 0 && c === ';') return i;
+      }
+      return -1;
+    };
+
+    // [No.56/107] CMX50U(シーメンス形式 .MPF/.SPF)対応
+    //   シーメンスは「;」以降がコメント。CMX50U のプログラムは FANUC の見出しを
+    //   ;%  ;O6635(AX403-150HR013/2 No.2)  ;(261020 AN CMX-50U2) のように ; でコメントアウトしており、
+    //   従来は O行が見つからず全行が「O行より前」の扱いになって N・工具名・T・H・D が取れなかった。
+    //   → ; の後ろが O番号・%・括弧コメントのときは ; を外して従来どおり解釈し、それ以外はコメントとして扱う。
+    // [No.56/107] シーメンス固有の書き方があればシーメンスモード
+    //   (T="工具名" / CALL・EXTCALL・MCALL / L6645 のサブ呼出し / M17・RET / CYCLExx( / MSG( )
+    //   ※シーメンスの ( ) は関数の引数でありコメントではないため、コメントは「;」だけとして読む
+    const siemens = text.split(/\r?\n/).some(line => {
+      const t = line.trim();
+      const k = indexOfSemicolon(t);
+      const b = (k === -1 ? t : t.slice(0, k)).toUpperCase();
+      return /T\s*=\s*"/.test(b)
+        || /(^|[^A-Z0-9_])(EXT|M)?CALL\s*"?[A-Z0-9_]/.test(b)
+        || /(^|[^A-Z0-9_])L\d{3,}(?!\d)/.test(b)
+        || /^(N\d+\s*)?(M17|RET)$/.test(b.trim())
+        || /CYCLE\d+\s*\(/.test(b)
+        || /(^|[^A-Z0-9_])MSG\s*\(/.test(b);
+    });
+
     const rows: RawRow[] = text.split(/\r?\n/).map(line => {
       const raw = line.trim();
       if (!raw) return { raw, body: '', comment: null };
-      const { body, comment } = extractComment(raw);
-      return { raw, body, comment };
+      let work = raw;
+      let semi: string | null = null;
+      const si = indexOfSemicolon(raw);
+      if (si !== -1) {
+        semi = raw.slice(si + 1).trim() || null;
+        work = raw.slice(0, si).trim();
+        if (!work && semi && (/^(O\d+|:\d+|%)/i.test(semi) || semi.startsWith('('))) {
+          work = semi;
+          semi = null;
+        }
+      }
+      if (!work) return { raw, body: '', comment: semi };
+      if (siemens && !work.startsWith('(')) return { raw, body: work, comment: semi };
+      const { body, comment } = extractComment(work);
+      return { raw, body, comment: comment ?? semi };
     });
+
+    // シーメンスで N番号を全ブロックに振っている(N10,N20…)プログラムは、N ではなく工具呼出し(T)ごとに区切る
+    const codeRows = rows.filter(r => r.body);
+    const nEveryBlock = siemens && codeRows.length > 0
+      && codeRows.filter(r => /^N\d+/i.test(r.body)).length / codeRows.length >= 0.6;
 
     // ★ルール8(tooling_parser_unified_spec_v3.md): メイン/サブプログラム判定のための事前スキャン
     //   M98P{3桁以上} で参照されている番号の集合を作る。
@@ -1014,6 +1083,11 @@ export class McService {
         reAll.lastIndex = 0;
         while ((m = reAll.exec(r.body.toUpperCase())) !== null) {
           referencedSubPgNos.add(String(parseInt(m[1], 10)));
+        }
+        // [No.56/107] シーメンスの L/CALL で呼ばれる番号もサブプログラム扱い
+        if (siemens) {
+          const sv = extractSubPg(r.body);
+          if (sv && /^\d+$/.test(sv)) referencedSubPgNos.add(String(parseInt(sv, 10)));
         }
       }
     }
@@ -1091,6 +1165,19 @@ export class McService {
     }
     if (currentGroup) pushResolvedGroup(currentGroup);
 
+    // [No.56/107] O行が1つもないプログラム(シーメンスの .MPF は O番号を持たないことがある)は、
+    //   N行または工具呼出しがあれば全体を1つのプログラムとして解析する(O行は出さない)。
+    if (groups.length === 0 && preGroup.some(r => /^N\d+/i.test(r.body) || (siemens && extractAddr(r.body, 'T')))) {
+      groups.push({
+        oEntry: {
+          type: 'O', tool_no: null, tool_name: null,
+          t_no: null, h: null, d: null, d_value: null,
+          sub_pg_no: null, note: null, raw: '', subs: [], comments: [],
+        },
+        inner: preGroup.splice(0, preGroup.length),
+      });
+    }
+
     // ─────────────────────────────────────────
     // フェーズ3: 各Oグループを解析し、ツーリング行を生成
     //   Nグループごとに H/T/D/SUB/コメントを集約し1行生成
@@ -1107,9 +1194,9 @@ export class McService {
     const tNosForShift: Array<{ idx: number; val: string }> = [];
 
     for (const grp of groups) {
-      // O行自体を1行追加
+      // O行自体を1行追加（O番号のない暗黙のプログラムは出さない）
       const oIdx = finalEntries.length;
-      finalEntries.push({
+      if (grp.oEntry.tool_no) finalEntries.push({
         raw_program_line: grp.oEntry.raw,
         tool_no:          grp.oEntry.tool_no,
         t_no:             null,
@@ -1176,12 +1263,39 @@ export class McService {
         curN = null;
       };
 
-      for (const row of grp.inner) {
+      // シーメンスで工具呼出しの直前にあるコメント行(; DRILL 10 等)は、その工具の工具名にする
+      let pendingSiemensComment: string | null = null;
+      const pushNoteRow = (note: string) => finalEntries.push({
+        raw_program_line: '', tool_no: null, t_no: null, tool_name: null,
+        length_offset_no: null, dia_offset_no: null, d_value_content: null,
+        sub_pg_no: null, note, sort_order: 0,
+      });
+      for (let row of grp.inner) {
         const upper = row.body.toUpperCase().trim();
+        if (siemens && !row.body && row.comment && (!curN || curN.t)) {
+          if (pendingSiemensComment) pushNoteRow(pendingSiemensComment);
+          pendingSiemensComment = row.comment;
+          continue;
+        }
 
         // N行 → 新しいNセクション開始
         const nMatch = row.body.match(/^N(\d+)/i);
-        if (nMatch) {
+        // [No.56/107] シーメンスで全ブロックにN番号がある場合は、Nではなく工具呼出し(T)ごとに区切る
+        const tOnRow = siemens ? extractAddr(row.body.replace(/^N\d+\s*/i, ''), 'T') : null;
+        if (nEveryBlock) {
+          if (tOnRow && (!curN || curN.t)) {
+            flushN();
+            curN = {
+              tool_no:   nMatch ? `N${nMatch[1]}` : null,
+              tool_name: row.comment ?? pendingSiemensComment ?? null,
+              t: null, h: null, d: null, d_value: null,
+              subs: [], comments: [],
+              raw: row.raw,
+            };
+            pendingSiemensComment = null;
+            row = { ...row, comment: null }; // 工具名に使ったコメントは備考に重ねて出さない
+          }
+        } else if (nMatch) {
           flushN();
           curN = {
             tool_no:   `N${nMatch[1]}`,  // ゼロパディング保持
@@ -1190,7 +1304,21 @@ export class McService {
             subs: [], comments: [],
             raw: row.raw,
           };
-          continue;
+          // シーメンスは N10 T="DRILL" M6 のように同じ行に工具呼出し等を書くため、この行も続けて読む
+          if (!siemens) continue;
+          row = { ...row, comment: null };
+        } else if (siemens && tOnRow && (!curN || curN.t)) {
+          // N番号のない工具呼出し(T="DRILL" / T12 M6)で新しい工具の区切りにする
+          flushN();
+          curN = {
+            tool_no:   null,
+            tool_name: row.comment ?? pendingSiemensComment ?? null,
+            t: null, h: null, d: null, d_value: null,
+            subs: [], comments: [],
+            raw: row.raw,
+          };
+          pendingSiemensComment = null;
+          row = { ...row, comment: null };
         }
 
         // M1 / M01 → ESCAPE 独立行
@@ -1291,6 +1419,7 @@ export class McService {
         // Nセクション内の H/T/D/SUB/コメント収集
         if (curN) {
           // H番号（同じ行にT番号も含む場合がある: G43H1T2）
+          if (siemens) row = { ...row, body: row.body.replace(/^N\d+\s*/i, '') };
           const hv = extractAddr(row.body, 'H');
           if (hv && !curN.h) curN.h = hv;
 
@@ -1315,12 +1444,14 @@ export class McService {
         }
       }
       flushN();
+      if (pendingSiemensComment) pushNoteRow(pendingSiemensComment);
     }
 
     // ─────────────────────────────────────────
     // フェーズ4: T番号循環シフト
     // ─────────────────────────────────────────
-    const j = tNosForShift.length;
+    // [No.56/107] シーメンスは T と M6 を同じ工具のブロックに書く(次工具の先読みではない)ためシフトしない
+    const j = siemens ? 0 : tNosForShift.length;
     if (j === 2) {
       finalEntries[tNosForShift[0].idx].t_no = tNosForShift[1].val;
       finalEntries[tNosForShift[1].idx].t_no = tNosForShift[0].val;
