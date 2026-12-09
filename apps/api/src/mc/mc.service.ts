@@ -3222,8 +3222,9 @@ export class McService {
     // 定数
     // [No.80] 余白は左右1cm・上下2cm。本文の座標(x=30〜565、上端=上から36pt)を印刷直前に
     //   SHEET_MARGIN_* の位置へ写す(fitSheetPage)。下端はその換算で下2cmになる位置(下から83pt)
-    const SHEET_MARGIN_LR = 28.35, SHEET_MARGIN_TB = 56.7, SHEET_BODY_TOP = 36;
-    const PAGE_BOTTOM_MARGIN = 83;
+    // [No.106] 上の余白が多いとの指摘で、上だけ1cmに(下は2cmのまま)。上を詰めた分だけ本文の下端を下げ、1ページの行数を増やす
+    const SHEET_MARGIN_LR = 28.35, SHEET_MARGIN_TB = 56.7, SHEET_MARGIN_TOP = 28.35, SHEET_BODY_TOP = 36;
+    const PAGE_BOTTOM_MARGIN = 55;
     const BLOCK_MARGIN       = 6;
     const ROW_LINE_COLOR     = rgb(0.6, 0.6, 0.6);
     const ROW_LINE_W         = 0.4;
@@ -3398,7 +3399,8 @@ export class McService {
     const NOTE_FS    = noteCfgF ? Number(noteCfgF.font_size)  : 7;
     const NOTE_LBL_W = noteCfgOpt.label_w ?? 59;
     const NOTE_MIN_H = noteCfgOpt.min_h   ?? 22;
-    const NOTE_LH    = NOTE_FS * 1.55;
+    // [No.106] 行間を狭くして1ページに入る行数を増やす(文字の大きさは変えない)
+    const NOTE_LH    = NOTE_FS * 1.3;
     const NOTE_PAD_V = 4;
     const NOTE_PAD_H = 3;
 
@@ -3506,8 +3508,9 @@ export class McService {
       const rowCfg    = tFields.find((f:any) => f.field_key === '__row_cfg__');
       const colFields = tFields.filter((f:any) => f.field_key.startsWith('col_'));
 
-      const ROW_H       = rowCfg ? parseFloat(rowCfg.font_size) : 14.0;
-      const ROW_MARGIN  = 2.0;
+      // [No.106] 行間を狭くして1ページの行数を増やす(文字の大きさは変えない)。行の高さは最大12pt、行間の余白なし
+      const ROW_H       = Math.min(rowCfg ? parseFloat(rowCfg.font_size) : 12.0, 12.0);
+      const ROW_MARGIN  = 0;
       const COL_HDR_H   = ROW_H + 2;
       const EFFECTIVE_ROW_H = ROW_H + ROW_MARGIN;
 
@@ -3578,7 +3581,9 @@ export class McService {
         if (col.w > 0) {
           // 最終列かつ右端を超える場合はLINE_X_END - col.x に制限
           if (i === T_COLS.length - 1) return Math.min(col.w, LINE_X_END - col.x - 2);
-          return col.w;
+          // [No.106] T・H 欄は設定幅(20pt)が狭く「T121」が「T12／1」と2行に折り返していた。
+          //   次の欄の手前までは使えるので、設定幅より広ければその幅で折り返す
+          return Math.max(col.w, T_COLS[i + 1].x - col.x - 4);
         }
         // w未設定: 次カラムXとの差 or 最終列はLINE_X_END基準
         return i < T_COLS.length - 1 ? T_COLS[i+1].x - col.x - 2 : LINE_X_END - col.x - 2;
@@ -3594,7 +3599,7 @@ export class McService {
       // [根本修正] 改ページを起こした行を `continue` で読み飛ばしていたため、改ページ箇所のツーリングが
       //   毎回1行消失していた。改ページ後に見出しを描いてから同じ行を描画する。
       //   1ページに収まらない長い行は行の途中で分割し、次ページへ続けて描く。
-      const LINE_STEP = Math.max(...T_COLS.map(c => c.fs)) * 1.4;
+      const LINE_STEP = Math.max(...T_COLS.map(c => c.fs)) * 1.3;
       const fullPageRoom = () => (curPageH - SHEET_BODY_TOP) - PAGE_BOTTOM_MARGIN - COL_HDR_H - ROW_MARGIN;
       const breakToolingPage = async () => { await addNewPage(null); await drawColHeader(); };
       for (const t of tooling) {
@@ -3618,7 +3623,7 @@ export class McService {
           const rowH = n === rest ? restH : n * LINE_STEP;
           T_COLS.forEach((col, ci) => {
             colLines[ci].slice(li0, li0 + n).forEach((line, k) => {
-              if (line) drawTxt(line, col.x + 2, curY - col.fs * 1.2 - k * (col.fs * 1.4), col.fs);
+              if (line) drawTxt(line, col.x + 2, curY - col.fs * 1.1 - k * LINE_STEP, col.fs);
             });
           });
           drawHLine(LINE_X_START, LINE_X_END, curY - rowH);
@@ -3838,6 +3843,36 @@ export class McService {
     }
 
     // ══════════════════════════════════════════
+    // ④-B [No.106] 本文の最後に Ver.／日付(承認日)／承認(承認者)／作成(作成者(シート)) の欄
+    //   旧システムのリピート段取シートは本文の末尾にこの欄があった(新では無かった)。
+    //   日付・承認・作成の対応は No.21 と同じ(日付=承認日、承認=承認者、作成=作成者(シート))
+    // ══════════════════════════════════════════
+    {
+      const SIG_H = 18, SX0 = 30, SX1 = 565, SFS = 8;
+      await ensureSpace(SIG_H + 6, null);
+      curY -= 4;
+      const sy = curY - SIG_H;
+      drawRect(SX0, sy, SX1 - SX0, SIG_H);
+      const cells: [string, string, number][] = [
+        ['Ver.',            fmtVer(d.version ?? ''),      0.18],
+        [T('sigDate'),      fmtDate(d.approvedAt),        0.24],
+        [T('sigApprove'),   d.approver?.name ?? '',       0.29],
+        [T('sigCreate'),    d.sheetCreatorName ?? '',     0.29],
+      ];
+      let sx = SX0;
+      cells.forEach(([lbl, val, ratio], i) => {
+        const w = (SX1 - SX0) * ratio;
+        if (i > 0) { try { curPage.drawLine({ start: { x: sx, y: sy }, end: { x: sx, y: sy + SIG_H }, thickness: BOX_LINE_W, color: BOX_LINE_COLOR }); } catch(_) {} }
+        const ty = sy + (SIG_H - SFS * 0.72) / 2;
+        drawTxt(lbl, sx + 4, ty, SFS);
+        const lw = kit.width(kit.safe(lbl), SFS);
+        if (val) drawTxt(val, sx + 4 + lw + 8, ty, kit.fitFs(val, SFS + 1, w - lw - 16, 5));
+        sx += w;
+      });
+      curY = sy - BLOCK_MARGIN;
+    }
+
+    // ══════════════════════════════════════════
     // ⑤ template_repeat_p2.pdf を最終ページに結合
     // ══════════════════════════════════════════
     const p2Path = `${ASSETS}/template_repeat_p2.pdf`;
@@ -3877,7 +3912,7 @@ export class McService {
         const { width, height } = pg.getSize();
         const s = (width - SHEET_MARGIN_LR * 2) / (right - left);
         pg.scaleContent(s, s);
-        pg.translateContent(SHEET_MARGIN_LR - left * s, (height - SHEET_MARGIN_TB) - (height - top) * s);
+        pg.translateContent(SHEET_MARGIN_LR - left * s, (height - SHEET_MARGIN_TOP) - (height - top) * s);
       };
       const sheetPages = finalDoc.getPages();
       sheetPages.forEach((pg: any, i: number) => {
@@ -3893,10 +3928,12 @@ export class McService {
       year:'numeric', month:'2-digit', day:'2-digit',
       hour:'2-digit', minute:'2-digit', second:'2-digit' });
     if (totalPages > 0) {
+      // [No.106] 下端から 15pt(約5mm)の位置はプリンタの印刷できない範囲にかかり、発行日時・ページ番号が欠けていた。
+      //   下余白(2cm)の中の下から約1cmに描き、ページ番号の文字も大きくする
       const pnX = pnF ? Number(pnF.x) : 500;
-      const pnY = pnF ? Number(pnF.y) : 15;
-      const pnSz = pnF ? (Number(pnF.font_size) || 6.5) : 6.5;
-      const dtSz = 10.5;
+      const pnY = Math.max(pnF ? Number(pnF.y) : 30, 30);
+      const pnSz = Math.max(pnF ? (Number(pnF.font_size) || 9) : 9, 9);
+      const dtSz = 9;
       // 発行日時はページ番号の左隣（x=30, y=pnY）
       const dtX = 30;
       finalDoc.getPages().forEach((pg, pi) => {
@@ -3905,8 +3942,9 @@ export class McService {
           pg.drawRectangle({ x: pnX-2, y: pnY-2, width: 65, height: pnSz*1.8+4, color: rgb(1,1,1), borderWidth: 0 });
           pg.drawText(`${pi+1} / ${totalPages}`, { x: pnX, y: pnY, size: pnSz, font: finalFont, color: rgb(0,0,0) });
           // 発行日時
-          pg.drawRectangle({ x: dtX-1, y: pnY-1, width: 115, height: dtSz*1.8+2, color: rgb(1,1,1), borderWidth: 0 });
-          pg.drawText(`${T('issued')}: ${issuedAt}`, { x: dtX, y: pnY, size: dtSz, font: finalFont, color: rgb(0.4,0.4,0.4) });
+          const dtText = kit.safe(`${T('issued')}: ${issuedAt}`);
+          pg.drawRectangle({ x: dtX-1, y: pnY-1, width: kit.width(dtText, dtSz) + 4, height: dtSz*1.8+2, color: rgb(1,1,1), borderWidth: 0 });
+          pg.drawText(dtText, { x: dtX, y: pnY, size: dtSz, font: finalFont, color: rgb(0.2,0.2,0.2) });
         } catch(_) {}
       });
     }

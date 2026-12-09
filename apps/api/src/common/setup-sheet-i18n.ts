@@ -80,6 +80,10 @@ const SHEET_TEXT: Record<string, Pair> = {
   purposeSetup:      { ja: '段取', vi: 'Cài đặt' },
   purposeReference:  { ja: '参考資料', vi: 'Tài liệu tham khảo' },
   purposeContinuous: { ja: '連続使用', vi: 'Dùng liên tục' },
+  // [No.106] リピート段取シート本文末尾の Ver.／日付／承認／作成 欄(旧システムと同じ)
+  sigDate:           { ja: '日付', vi: 'Ngày' },
+  sigApprove:        { ja: '承認', vi: 'Duyệt' },
+  sigCreate:         { ja: '作成', vi: 'Người lập' },
 };
 
 export function sheetText(lang: SheetLang, key: keyof typeof SHEET_TEXT | string): string {
