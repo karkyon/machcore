@@ -597,6 +597,13 @@ export class NcController {
     return this.nc.getPgFile(id);
   }
 
+  /** [No.92] 参照専用: nc_files にプログラムが無いとき、ファイル名から従来の格納先を読む(書き込みなし)。
+   *  無ければ 404 とその理由(ファイル名・確認したパス)を返し、PGビューアに表示する */
+  @Get(":nc_id/pg-file-view")
+  getPgFileView(@Param("nc_id", ParseIntPipe) id: number) {
+    return this.nc.getPgFile(id);
+  }
+
   /** [v066] プログラムファイル一覧(nc_filesベース) */
   @Get(":nc_id/pg-files-list")
   listPgFilesNc(@Param("nc_id", ParseIntPipe) id: number) {

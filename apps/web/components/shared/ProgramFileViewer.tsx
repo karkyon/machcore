@@ -51,6 +51,8 @@ export default function ProgramFileViewer(props: ProgramFileViewerProps) {
   const [matchPositions, setMatchPositions] = useState<number[]>([]);
   const [currentMatchIdx, setCurrentMatchIdx] = useState(-1);
   const [toast, setToast] = useState<string | null>(null);
+  // [No.92] プログラムが登録されていない・読めないときに、空の画面(1行/0文字)ではなく理由を表示する
+  const [notice, setNotice] = useState<string | null>(null);
 
   const undoStack = useRef<string[]>([]);
   const redoStack = useRef<string[]>([]);
@@ -80,14 +82,44 @@ export default function ProgramFileViewer(props: ProgramFileViewerProps) {
       setFileList(Array.isArray(list) ? list : []);
       if (Array.isArray(list) && list.length > 0) {
         selectFile(list[0]);
+      } else {
+        await loadLegacyOrNotice();
       }
     } catch {
       setFileList([]);
+      await loadLegacyOrNotice();
     } finally {
       setFileListLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiBase, token]);
+
+  // [No.92] 一覧(nc_files/mc_files)が空のとき: NC はファイル名から従来の格納先を参照専用で読む。
+  //   それも無ければ「登録されていない」旨と確認したパスを表示する
+  const loadLegacyOrNotice = async () => {
+    setContent("");
+    savedContentRef.current = "";
+    const fallbackMsg = tr("programFileViewer.noProgramRegistered", "このデータにはプログラムファイルが登録されていません。変更・登録画面の「USBから登録」で登録してください。");
+    if (system !== "nc") { setNotice(fallbackMsg); return; }
+    try {
+      const res = await fetch(`${apiBase}/pg-file-view`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      const json: any = await res.json().catch(() => ({}));
+      const body = json?.data ?? json;
+      if (res.ok && typeof body?.content === "string") {
+        setActiveFile({ id: -1, original_name: body.fileName ?? "" });
+        setContent(body.content);
+        savedContentRef.current = body.content;
+        setNotice(mode === "edit" ? tr("programFileViewer.legacyReadOnly", "従来の格納先から参照専用で表示しています(保存はできません)。") : null);
+        return;
+      }
+      const msg = Array.isArray(body?.message) ? body.message.join(" / ") : (body?.message ?? "");
+      setNotice(msg ? `${fallbackMsg}\n(${msg})` : fallbackMsg);
+    } catch {
+      setNotice(fallbackMsg);
+    }
+  };
 
   useEffect(() => {
     loadFileList();
@@ -106,7 +138,17 @@ export default function ProgramFileViewer(props: ProgramFileViewerProps) {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       const json = await res.json();
-      const loaded = (json as any).content ?? "";
+      // [No.92] ファイルが無い等で読めなかったときは空欄にせず理由を表示する
+      if (!res.ok) {
+        const body: any = (json as any)?.data ?? json;
+        const msg = Array.isArray(body?.message) ? body.message.join(" / ") : (body?.message ?? `HTTP ${res.status}`);
+        setContent("");
+        savedContentRef.current = "";
+        setNotice(tr("programFileViewer.loadFailedNotice", "プログラムファイルを読み込めませんでした: {name}").replace("{name}", f.original_name) + `\n(${msg})`);
+        return;
+      }
+      setNotice(null);
+      const loaded = (json as any).content ?? (json as any)?.data?.content ?? "";
       setContent(loaded);
       savedContentRef.current = loaded;
     } catch {
@@ -120,7 +162,7 @@ export default function ProgramFileViewer(props: ProgramFileViewerProps) {
 
   // ── 保存(editモードのみ) ──
   const handleSave = useCallback(async () => {
-    if (mode !== "edit" || !activeFile) return;
+    if (mode !== "edit" || !activeFile || activeFile.id < 0) return;
     if (!token) { onAuthRequired?.(); return; }
     setSaving(true);
     try {
@@ -396,8 +438,12 @@ export default function ProgramFileViewer(props: ProgramFileViewerProps) {
             </div>
           )}
           <div className="flex-1 overflow-hidden">
-            {contentLoading ? (
+            {contentLoading || fileListLoading ? (
               <div className="flex items-center justify-center h-full text-xs text-slate-400">{tr("programFileViewer.loadingShort3", "読込中...")}</div>
+            ) : notice && !content ? (
+              <div data-testid="pg-viewer-notice" className="flex items-center justify-center h-full p-8">
+                <div className="max-w-xl text-center text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-6 py-5 whitespace-pre-wrap">⚠ {notice}</div>
+              </div>
             ) : (
               <textarea
                 ref={textareaRef}

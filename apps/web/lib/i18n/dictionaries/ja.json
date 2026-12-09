@@ -1540,7 +1540,10 @@
     "loadingShort3": "読込中...",
     "footerSaveHint": "💡 Ctrl+S: サーバ保存",
     "footerUsbHint": "💾 USBへ書き出し: UploadAgent経由で設定済みUSBドライブへ直接コピー",
-    "footerViewOnlyHint": "👁 参照専用モード（内容の編集・保存はできません）"
+    "footerViewOnlyHint": "👁 参照専用モード（内容の編集・保存はできません）",
+    "noProgramRegistered": "このデータにはプログラムファイルが登録されていません。変更・登録画面の「USBから登録」で登録してください。",
+    "legacyReadOnly": "従来の格納先から参照専用で表示しています(保存はできません)。",
+    "loadFailedNotice": "プログラムファイルを読み込めませんでした: {name}"
   },
   "ncDetailPage": {
     "ncDetailTitle": "NC 詳細",

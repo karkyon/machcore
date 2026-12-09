@@ -1540,7 +1540,10 @@
     "loadingShort3": "Đang tải...",
     "footerSaveHint": "💡 Ctrl+S: Lưu lên máy chủ",
     "footerUsbHint": "💾 Xuất sang USB: Sao chép trực tiếp vào ổ USB đã cấu hình qua UploadAgent",
-    "footerViewOnlyHint": "👁 Chế độ chỉ xem（không thể chỉnh sửa・lưu nội dung）"
+    "footerViewOnlyHint": "👁 Chế độ chỉ xem（không thể chỉnh sửa・lưu nội dung）",
+    "noProgramRegistered": "Dữ liệu này chưa có file chương trình. Hãy đăng ký bằng \"Đăng ký từ USB\" ở màn hình Thay đổi/Đăng ký.",
+    "legacyReadOnly": "Đang hiển thị (chỉ xem) từ thư mục lưu cũ (không thể lưu).",
+    "loadFailedNotice": "Không đọc được file chương trình: {name}"
   },
   "ncDetailPage": {
     "ncDetailTitle": "Chi tiết NC",
