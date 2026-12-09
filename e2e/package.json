@@ -1,0 +1,14 @@
+{
+  "name": "machcore-e2e",
+  "private": true,
+  "description": "MachCore フィードバック課題の E2E(Playwright)。本番DBには直接流さない(scripts/run_e2e_14.py が複製DBで実行する)",
+  "scripts": {
+    "test": "playwright test",
+    "report": "node summarize.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "pdfjs-dist": "4.10.38",
+    "pg": "8.13.1"
+  }
+}
