@@ -112,7 +112,7 @@ export default function AdminMachinesPage() {
 
   const handleSave = async () => {
     if (!fCode.trim() || !fName.trim()) {
-      const m = t("adminMachines.codeNameRequired", "機械コードと機械名は必須です");
+      const m = t("adminMachines.codeNameRequired", "機械と機種は必須です");
       setFError(m);
       showToast(`${dialogMode === "edit" ? t("adminMachines.updateFailed", "更新できませんでした") : t("adminMachines.createFailed", "登録できませんでした")}：${m}`, false);
       return;
@@ -167,7 +167,7 @@ export default function AdminMachinesPage() {
             <button onClick={openCreate} className="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">{t("adminMachines.addNew", "＋ 新規機械追加")}</button>
           </div>
           <div className="flex flex-wrap gap-2 bg-white p-3 rounded-xl border border-slate-200 shrink-0">
-            <input type="text" value={fltName} onChange={e => setFltName(e.target.value)} placeholder={t("adminMachines.filterName", "機械名でフィルタ")}
+            <input type="text" value={fltName} onChange={e => setFltName(e.target.value)} placeholder={t("adminMachines.filterName", "機械・機種でフィルタ")}
               className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-sky-400 focus:outline-none w-36" />
             <select value={fltType} onChange={e => setFltType(e.target.value)}
               className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:ring-2 focus:ring-sky-400 focus:outline-none">
@@ -194,8 +194,8 @@ export default function AdminMachinesPage() {
                   <thead>
                     <tr className="bg-slate-50 text-slate-600 text-xs uppercase">
                       <th className="px-3 py-3 text-left cursor-pointer select-none" onClick={() => toggleSort("id")}>{t("adminMachines.colId","ID")}<SortIcon k="id"/></th>
-                      <th className="px-3 py-3 text-left cursor-pointer select-none" onClick={() => toggleSort("machineCode")}>{t("adminMachines.colMachineCode","機械コード")}<SortIcon k="machineCode"/></th>
-                      <th className="px-3 py-3 text-left cursor-pointer select-none" onClick={() => toggleSort("machineName")}>{t("adminMachines.colMachineName","機械名")}<SortIcon k="machineName"/></th>
+                      <th className="px-3 py-3 text-left cursor-pointer select-none" onClick={() => toggleSort("machineCode")}>{t("adminMachines.colMachineCode","機械")}<SortIcon k="machineCode"/></th>
+                      <th className="px-3 py-3 text-left cursor-pointer select-none" onClick={() => toggleSort("machineName")}>{t("adminMachines.colMachineName","機種")}<SortIcon k="machineName"/></th>
                       <th className="px-3 py-3 text-left cursor-pointer select-none" onClick={() => toggleSort("systemType")}>{t("adminMachines.colType","種別")}<SortIcon k="systemType"/></th>
                       <th className="px-3 py-3 text-left cursor-pointer select-none" onClick={() => toggleSort("maker")}>{t("adminMachines.colMaker","メーカー")}<SortIcon k="maker"/></th>
                       <th className="px-3 py-3 text-left">{t("adminMachines.colPgFormat", "PG形式")}</th>
@@ -255,11 +255,11 @@ export default function AdminMachinesPage() {
             <h2 className="text-lg font-bold text-slate-800 mb-4">{dialogMode === "create" ? t("adminMachines.createTitle","新規機械追加") : t("adminMachines.editTitle","機械編集")}</h2>
             {fError && <div className="text-red-500 text-xs mb-3">{fError}</div>}
             <div className="space-y-3">
-              <div><label className="text-xs font-bold text-slate-500 block mb-1">{t("adminMachines.codeLabel", "機械コード *")}</label>
+              <div><label className="text-xs font-bold text-slate-500 block mb-1">{t("adminMachines.codeLabel", "機械 *")}</label>
                 <input type="text" value={fCode} onChange={e => setFCode(e.target.value)} maxLength={20}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-400 focus:outline-none" />
-                <p className="text-[11px] text-slate-400 mt-1">{t("adminMachines.codeEditHint", "機械コードは変更できます。同じコードの機械が他にあっても登録できます。")}</p></div>
-              <div><label className="text-xs font-bold text-slate-500 block mb-1">{t("adminMachines.nameLabel", "機械名 *")}</label>
+                <p className="text-[11px] text-slate-400 mt-1">{t("adminMachines.codeEditHint", "機械は変更できます。同じ機械が他にあっても登録できます。")}</p></div>
+              <div><label className="text-xs font-bold text-slate-500 block mb-1">{t("adminMachines.nameLabel", "機種 *")}</label>
                 <input type="text" value={fName} onChange={e => setFName(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-400 focus:outline-none" /></div>
               <div><label className="text-xs font-bold text-slate-500 block mb-1">{t("adminMachines.typeLabel", "種別")}</label>

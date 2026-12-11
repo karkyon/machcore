@@ -12,12 +12,14 @@ async function adminLogin(page: any) {
 }
 
 test.describe('機械マスタ(管理)', () => {
-  test('No.68/No.103 新規登録すると一覧に出る・機械コード列がある・同じ機械コードでも登録できる', async ({ page }) => {
+  test('No.68/No.103 新規登録すると一覧に出る・機械(機械コード)列がある・同じ機械コードでも登録できる', async ({ page }) => {
     page.on('dialog', d => d.accept());
     const dup = (await one<any>(`SELECT machine_code FROM machines ORDER BY id LIMIT 1`)).machine_code;
     await adminLogin(page);
     await page.goto('/admin/machines');
-    await expect(page.locator('th', { hasText: '機械コード' }).first()).toBeVisible();
+    // No.104 で列名を「機械コード」→「機械」に変更
+    await expect(page.locator('th').first()).toBeVisible();
+    expect((await page.locator('th').allInnerTexts()).map(t => t.replace(/[^\p{L}]/gu, ''))).toContain('機械');
     await page.getByRole('button', { name: '＋ 新規機械追加' }).click();
     const dlg = page.locator('div', { has: page.getByRole('heading', { name: '新規機械追加' }) }).last();
     const name = `E2E機械${Date.now() % 100000}`;

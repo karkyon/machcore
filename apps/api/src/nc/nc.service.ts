@@ -1413,9 +1413,11 @@ async generateSetupSheetPdf(
       margin: { top: '20mm', bottom: '20mm', left: '10mm', right: '10mm' },
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
+      // [No.87/99] MC 段取シートと同じく左下に「発行: 日時」、右下にページ番号
       footerTemplate: `
-        <div style="font-size:8px;width:100%;text-align:center;color:#888;font-family:sans-serif;">
-          <span class="pageNumber"></span> / <span class="totalPages"></span>
+        <div style="font-size:9px;width:100%;padding:0 10mm;display:flex;justify-content:space-between;color:#666;font-family:'IPAGothic','IPAPGothic','Noto Sans CJK JP','Noto Sans JP',sans-serif;">
+          <span>${ncSheetText(lang, 'issued')}: ${new Date().toLocaleString(lang === 'vi' ? 'vi-VN' : 'ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+          <span><span class="pageNumber"></span> / <span class="totalPages"></span></span>
         </div>`,
     });
 
@@ -1474,8 +1476,6 @@ private buildSetupSheetHtml(data: any, opts: any): string {
   const NF  = lang === 'vi' ? '"SheetNotoSans", ' : '';
   const NFC = lang === 'vi' ? notoFontFaceCss() : '';
 
-  const now    = new Date();
-  const fmtNow = `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
   const fmtDate = (d: string | null | undefined) => {
     if (!d) return '';
     try { const dt = new Date(d); return `${dt.getFullYear()}/${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')}`; }
@@ -1577,9 +1577,7 @@ private buildSetupSheetHtml(data: any, opts: any): string {
       <td style="vertical-align:bottom;">
         <h1 class="title">${L('title')}${opts.purpose === 'reference' ? `<span style="display:inline-block;margin-left:12px;padding:1px 8px;border:1.5px solid #000;font-size:13pt;vertical-align:middle;">${L('reference')}</span>` : ''}</h1>
       </td>
-      <td style="text-align:right;vertical-align:bottom;font-size:8pt;color:#555;">
-        ${L('outputAt')}: ${fmtNow}
-      </td>
+      <!-- [No.87/99] 出力日時は MC 段取シートと同じく各ページ左下に「発行: 日時」で印字する(フッター) -->
     </tr>
   </table>
 
@@ -1615,11 +1613,10 @@ private buildSetupSheetHtml(data: any, opts: any): string {
       <td class="lbl">${L('machine')}</td>
       <td>${data.machine ? E(machineLabel(data.machine)) : ''}</td>
     </tr>
+    <!-- [No.87/99] 承認ステは MC 段取シートに無いため印字しない(承認者・承認日は下の欄) -->
     <tr>
       <td class="lbl">${L('time')}</td>
-      <td><strong>${machTimeStr}</strong></td>
-      <td class="lbl">${L('status')}</td>
-      <td>${data.status === 'APPROVED' ? L('stApproved') : data.status === 'CHANGING' ? L('stChanging') : data.status === 'PENDING_APPROVAL' ? L('stPending') : L('stNew')}</td>
+      <td colspan="3"><strong>${machTimeStr}</strong></td>
     </tr>
     <tr>
       <td class="lbl">${L('fileName')}</td>

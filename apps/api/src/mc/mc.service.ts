@@ -437,7 +437,8 @@ export class McService {
       orderBy: { id: 'asc' },
       select: {
         id: true, legacyMcid: true, machiningId: true, status: true,
-        machining: { select: { version: true, mcProcessNo: true, machine: { select: { machineCode: true } } } },
+        // [No.109] 工程切り替えで「機械コード <機種名>」を出すため機種名も返す
+        machining: { select: { version: true, mcProcessNo: true, machine: { select: { machineCode: true, machineName: true } } } },
       },
     });
 

@@ -15,6 +15,7 @@ import { isAgentOnline, agentPgToUsb, translateAgentError } from "@/lib/upload-a
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import LinkifiedText from "@/components/shared/LinkifiedText";
 import McJawCard from "@/components/jaws/McJawCard";
+import DrawingSidePanel from "@/components/shared/DrawingSidePanel";
 
 const STATUS_LABEL: Record<string, string> = {
   NEW: "新規", PENDING_APPROVAL: "未承認", APPROVED: "承認済", CHANGING: "変更中",
@@ -64,6 +65,11 @@ export default function McDetailPage() {
 
   // ヘッダー中央より右寄り・文字/ボタンと重ならない位置を初期値にする
   const [floatPos,   setFloatPos]   = useState({ x: 1180, y: 8 });
+  // No.109: 工程切り替えの枠を広げたので、画面幅が狭いときは右端からはみ出さない位置へ寄せる
+  //   (ヘッダー右側のボタン「ダッシュボードへ」「部品検索へ戻る」「PG→USB」約460px に重ならない位置)
+  useEffect(() => {
+    setFloatPos(p => ({ x: Math.max(0, Math.min(p.x, window.innerWidth - 340 - 460)), y: p.y }));
+  }, []);
   const [dragging,   setDragging]   = useState(false);
   const dragStart    = useRef<{ mx: number; my: number; px: number; py: number } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -409,12 +415,15 @@ export default function McDetailPage() {
           )}
         </span>
       </header>
+      <div className="flex-1 min-h-0 flex">
+        <div className="flex-1 min-w-0 flex flex-col">
         {/* ── フローティング工程切り替えパネル ── */}
         {d && (() => { console.log('[MC Float] render check - processes:', d.processes?.length); return null; })()}
         {d && d.processes && d.processes.length > 1 && (
           <div
             style={{ position: "fixed", left: floatPos.x, top: floatPos.y, zIndex: 100, userSelect: "none" }}
-            className="shadow-2xl rounded-xl overflow-hidden border border-slate-700 w-52"
+            data-testid="process-switch"
+            className="shadow-2xl rounded-xl overflow-hidden border border-slate-700 w-80"
           >
             <div
               className="bg-slate-800 text-white px-3 py-1.5 flex items-center gap-2 cursor-move"
@@ -447,7 +456,7 @@ export default function McDetailPage() {
                     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${g.id === d.id ? "bg-teal-500 text-white" : "bg-slate-100 text-slate-600"}`}>
                       {g.legacyMcid ?? "—"}
                     </span>
-                    <span className="font-mono text-slate-600 truncate flex-1">{machineLabel(g.machine)}</span>
+                    <span className="font-mono text-slate-600 whitespace-nowrap flex-1">{machineLabel(g.machine)}</span>
                     <span className={`ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded ${
                       g.status === "APPROVED" ? "bg-green-100 text-green-700" :
                       g.status === "CHANGING" ? "bg-orange-100 text-orange-700" :
@@ -1358,42 +1367,6 @@ export default function McDetailPage() {
         {/* ─── 写真・図 ─── */}
         {mainTab === "files" && (
           <div className="max-w-3xl mx-auto space-y-6">
-            {/* 📋 Ridoc図面カード */}
-            {d.part.drawingNo && (
-              <div className="mb-6">
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-xs font-bold text-white bg-indigo-600 px-2.5 py-0.5 rounded-full">{tr("mcDetailPage.drawingBadge", "📋 図面")}</span>
-                  <span className="text-xs text-slate-400">{d.part.drawingNo}</span>
-                  {drawingDocs.length > 1 && <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded">{drawingDocs.length}件登録</span>}
-                </div>
-                <div className="grid grid-cols-3 gap-4">
-                  {(drawingDocs.length > 0 ? drawingDocs : [{ index: 0, name: d.part.drawingNo }]).map(doc => (
-                  <div key={`drawing-${doc.index}`} className="bg-white rounded-xl border-2 border-indigo-300 overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
-                    onClick={async () => {
-                      setDrawingModal(true);
-                      await loadDrawingAt(doc.index);
-                    }}>
-                    <div className="aspect-square bg-indigo-50 flex items-center justify-center overflow-hidden">
-                      <img src={`/api/mc/${mcId}/drawing-image?imgType=TN&index=${doc.index}`} alt={tr("mcDetailPage.drawingAlt", "図面 {no}").replace("{no}", d.part.drawingNo)}
-                        className="w-full h-full object-contain" loading="lazy"
-                        onError={e => {
-                          const el=e.target as HTMLImageElement; el.style.display="none";
-                          const p=el.parentElement;
-                          if(p && !p.querySelector(".no-tn-msg")){
-                            const m=document.createElement("span"); m.className="no-tn-msg text-[10px] text-slate-400 text-center px-2";
-                            m.textContent=tr("mcDetailPage.drawingUnavailable","図面取得不可"); p.appendChild(m);
-                          }
-                        }} />
-                    </div>
-                    <div className="px-2 py-1.5 bg-indigo-50 border-t border-indigo-200">
-                      <p className="text-[11px] text-indigo-800 font-bold truncate">{doc.name || d.part.drawingNo}</p>
-                      <p className="text-[10px] text-slate-400">{tr("mcDetailPage.clickToEnlarge", "クリックで拡大表示")}</p>
-                    </div>
-                  </div>
-                  ))}
-                </div>
-              </div>
-            )}
             {d.files.filter(f => f.file_type === "PHOTO" || f.file_type === "DRAWING").length === 0 ? (
               <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
                 <div className="text-4xl mb-3">📁</div>
@@ -1458,6 +1431,11 @@ export default function McDetailPage() {
           </div>
         )}
 
+      </div>
+        </div>
+        {/* No.36: Ridoc図面を右半分に常時表示 */}
+        <DrawingSidePanel apiBase={`/api/mc/${mcId}`} drawingNo={d.part.drawingNo} docs={drawingDocs}
+          onOpen={async (idx) => { setDrawingModal(true); await loadDrawingAt(idx); }} />
       </div>
 
       {/* [v081] 新共通コンポーネント(MC参照モード) */}

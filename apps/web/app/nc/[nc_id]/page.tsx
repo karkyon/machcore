@@ -1,5 +1,6 @@
 "use client";
 import { machineLabel, MachineLabel } from "@/lib/machineLabel";
+import DrawingSidePanel from "@/components/shared/DrawingSidePanel";
 import { CompanyBrandTag } from "@/components/CompanyBrandTag";
 import React from "react";
 import dynamic from "next/dynamic";
@@ -47,6 +48,10 @@ export default function NcDetailPage() {
   const [processes,   setProcesses]   = useState<ProcessEntry[]>([]);
   const [floatOpen,   setFloatOpen]   = useState(true);
   const [floatPos,    setFloatPos]    = useState({ x: 900, y: 120 });
+  // No.109: 工程切り替えの枠を広げたので、画面幅が狭いときは右端からはみ出さない位置へ寄せる
+  useEffect(() => {
+    setFloatPos(p => ({ x: Math.max(0, Math.min(p.x, window.innerWidth - 340)), y: p.y }));
+  }, []);
   const [dragging,    setDragging]    = useState(false);
   const dragStart     = useRef<{ mx: number; my: number; px: number; py: number } | null>(null);
 
@@ -337,13 +342,16 @@ export default function NcDetailPage() {
             </button>
           </span>
         </header>
+        <div className="flex-1 min-h-0 flex">
+        <div className="flex-1 min-w-0 flex flex-col">
 
         {/* ── フローティング工程切り替えパネル ── */}
         {(() => { console.log('[NC Float] processes:', processes.length, 'floatOpen:', floatOpen, 'pos:', floatPos); return null; })()}
         {processes.length > 1 && (
           <div
             style={{ position: "fixed", left: floatPos.x, top: floatPos.y, zIndex: 100, userSelect: "none" }}
-            className="shadow-2xl rounded-xl overflow-hidden border border-slate-700 w-52"
+            data-testid="process-switch"
+            className="shadow-2xl rounded-xl overflow-hidden border border-slate-700 w-80"
           >
             {/* ヘッダー（ドラッグハンドル + OPEN/CLOSE） */}
             <div
@@ -378,7 +386,7 @@ export default function NcDetailPage() {
                     <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${p.nc_id === ncId ? "bg-sky-500 text-white" : "bg-slate-100 text-slate-600"}`}>
                       L{p.process_l}
                     </span>
-                    <span className="font-mono text-slate-600"><MachineLabel code={p.machine_code} /></span>
+                    <span className="font-mono text-slate-600 whitespace-nowrap"><MachineLabel code={p.machine_code} /></span>
                     <span className={`ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded ${
                       p.status === "APPROVED" ? "bg-green-100 text-green-700" :
                       p.status === "CHANGING" ? "bg-orange-100 text-orange-700" :
@@ -832,43 +840,6 @@ export default function NcDetailPage() {
             <div className="p-5">
             <div className="max-w-3xl mx-auto space-y-4">
 
-              {/* ── 📋 Ridoc図面カード ── */}
-              {d.part.drawingNo && (
-                <div className="mb-6">
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="text-xs font-bold text-white bg-indigo-600 px-2.5 py-0.5 rounded-full">{tr("ncDetailPage.drawingBadge3", "📋 図面")}</span>
-                    <span className="text-xs text-slate-400">{d.part.drawingNo}</span>
-                    {drawingDocs.length > 1 && <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded">{drawingDocs.length}件登録</span>}
-                  </div>
-                  <div className="grid grid-cols-3 gap-4">
-                    {(drawingDocs.length > 0 ? drawingDocs : [{ index: 0, name: d.part.drawingNo }]).map(doc => (
-                    <div
-                      key={`drawing-${doc.index}`}
-                      onClick={() => openDrawingViewer(doc.index)}
-                      className="bg-white rounded-xl border-2 border-indigo-300 overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
-                    >
-                      <div className="aspect-square bg-indigo-50 flex items-center justify-center overflow-hidden">
-                        <img src={`/api/nc/${ncId}/drawing-image?imgType=TN&index=${doc.index}`} alt={tr("ncDetailPage.drawingAlt2", "図面 {no}").replace("{no}", d.part.drawingNo)}
-                          className="w-full h-full object-contain" loading="lazy"
-                          onError={e => {
-                            const el = e.target as HTMLImageElement; el.style.display = "none";
-                            const par = el.parentElement;
-                            if (par && !par.querySelector(".no-tn-msg")) {
-                              const m = document.createElement("span"); m.className = "no-tn-msg text-[10px] text-slate-400 text-center px-2";
-                              m.textContent = tr("ncDetailPage.drawingUnavailable2","図面取得不可"); par.appendChild(m);
-                            }
-                          }} />
-                      </div>
-                      <div className="px-2 py-1.5 bg-indigo-50 border-t border-indigo-200">
-                        <p className="text-[11px] text-indigo-800 font-bold truncate">{doc.name || d.part.drawingNo}</p>
-                        <p className="text-[10px] text-slate-400">{tr("ncDetailPage.clickToEnlarge2", "クリックで拡大表示")}</p>
-                      </div>
-                    </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* ── ローディング ── */}
               {filesLoading && (
                 <div className="flex items-center justify-center py-16 text-slate-400 gap-2">
@@ -1016,6 +987,15 @@ export default function NcDetailPage() {
                 );
               })()}
 
+            </div>
+          )}
+
+        </div>
+        </div>
+        {/* No.36: Ridoc図面を右半分に常時表示 */}
+        <DrawingSidePanel apiBase={`/api/nc/${ncId}`} drawingNo={d.part.drawingNo} docs={drawingDocs}
+          onOpen={(idx) => openDrawingViewer(idx)} />
+        </div>
               {/* 📋 Ridoc図面ビューア（MC側準拠: ズーム・パン） */}
               {drawingModal && (
                 <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-0"
@@ -1128,10 +1108,6 @@ export default function NcDetailPage() {
                   }}
                   onCancel={() => setDrawingAuthOpen(false)} />
               )}
-            </div>
-          )}
-
-        </div>
       </div>
 
       {/* [v084] 新共通コンポーネント(NC参照モード) — MC側 mc/[mc_id]/page.tsx と同一 */}

@@ -26,6 +26,8 @@ mcs = [  # (machining_id, part, machine, version, file, o, process, cycle, folde
     (9063,1,1,'2.0101','1286','1286',2,1186,'森Q','APPROVED',note,'チャック 7インチ(295) 生爪(NT-929)'),
     (8620,2,7,'1.0401','8620','8620',2,1186,'森','APPROVED','φ105*24 O','チャック 7インチ 生爪'),
     (9801,5,3,'0.0001','1031','1031.MPF',1,1599,None,'NEW','φ50.5*34 O','チャック 7インチ 生爪(NT-546)'),
+    # [No.109] 同じ部品の2工程目(機種名が長い機械 NC17 <NL-2500MC/700>)
+    (9064,1,6,'1.0001','1287','1287',3,1186,'森Q','APPROVED','φ105*24 O','チャック 7インチ 生爪'),
 ]
 for mid,pid,mac,ver,fn,o,pn,cyc,fol,st,nt,cl in mcs:
     A(f"INSERT INTO mc_machining_details(machining_id,version,machine_id,o_number,clamp_note,cycle_time_sec,mc_process_no,folder1,file_name,has_index_program,has_work_offset,pg_is_folder,pg_folder_name,creator_id,sheet_created_at,updated_at) VALUES ({mid},{q(ver)},{mac},{q(o)},{q(cl)},{cyc},{pn},{q(fol)},{q(fn)},true,true,{str(mac==3).lower()},{q('1031.WPD' if mac==3 else None)},4,'2025-07-08',now());")
@@ -47,7 +49,9 @@ for mid in (9063,8620):
 # NC
 ncs = [(8177,3,4,1,'27981','6901','13 mm','チャック圧力6\n爪の巾45mmで加工\nL＝34.5位',2),
        (3965,4,6,1,'17028','111','19～21','チャック圧力8\nφ179で爪を削る事',None),
-       (2554,6,6,1,'11178','111','13','チャック圧6K',None)]
+       (2554,6,6,1,'11178','111','13','チャック圧6K',None),
+       # [No.109] 同じ部品の2工程目(L2)
+       (2555,6,5,2,'11179','112','13','チャック圧6K',None)]
 for kid,pid,mac,pl,fn,o,ca,cl,appr in ncs:
     A(f"INSERT INTO nc_machining_details(k_id,process_l,machine_id,folder_name,file_name,o_number,version,clamp_note,clamp_allowance,updated_at) VALUES ({kid},{pl},{mac},'USB',{q(fn)},{q(o)},'1.0001',{q(cl)},{q(ca.replace(' mm',''))},now());")
     a = f"{appr},'2025-11-05 13:28:00'" if appr else "NULL,NULL"

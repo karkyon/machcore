@@ -351,7 +351,7 @@
     "fetchFailed": "機械一覧の取得に失敗しました",
     "title": "機械一覧",
     "addNew": "＋ 新規機械追加",
-    "filterName": "機械名でフィルタ",
+    "filterName": "機械・機種でフィルタ",
     "typeAll": "種別: すべて",
     "filterMaker": "メーカーでフィルタ",
     "statusAll": "状態: すべて",
@@ -360,7 +360,7 @@
     "countFraction": "{a}/{b}件",
     "loading": "読み込み中…",
     "colId": "ID",
-    "colMachineName": "機械名",
+    "colMachineName": "機種",
     "colType": "種別",
     "colMaker": "メーカー",
     "colPgFormat": "PG形式",
@@ -377,8 +377,8 @@
     "noMatch": "該当する機械がありません",
     "createTitle": "新規機械追加",
     "editTitle": "機械編集",
-    "codeLabel": "機械コード *",
-    "nameLabel": "機械名 *",
+    "codeLabel": "機械 *",
+    "nameLabel": "機種 *",
     "typeLabel": "種別",
     "typePlaceholder": "例: NC旋盤, MC",
     "makerLabel": "メーカー",
@@ -388,15 +388,15 @@
     "cancel": "キャンセル",
     "saving": "保存中…",
     "save": "保存",
-    "codeNameRequired": "機械コードと機械名は必須です",
+    "codeNameRequired": "機械と機種は必須です",
     "communicationError": "通信エラー",
     "updated": "更新しました",
     "created": "登録しました",
     "deactivated": "無効化しました",
     "activated": "有効化しました",
     "changeFailed": "変更失敗",
-    "colMachineCode": "機械コード",
-    "codeEditHint": "機械コードは変更できます。同じコードの機械が他にあっても登録できます。",
+    "colMachineCode": "機械",
+    "codeEditHint": "機械は変更できます。同じ機械が他にあっても登録できます。",
     "duplicateCodeNote": "（同じ機械コードの機械が他に{n}台あります）",
     "createFailed": "登録できませんでした",
     "updateFailed": "更新できませんでした"
@@ -2280,5 +2280,8 @@
     "historyBadge": "手動印刷",
     "historyDirect": "直接印刷",
     "colMethod": "出力方法"
+  },
+  "drawingPanel": {
+    "noDrawingNo": "図面番号が登録されていません"
   }
 }
