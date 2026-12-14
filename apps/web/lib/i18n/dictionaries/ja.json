@@ -459,7 +459,9 @@
     "passwordChanged": "パスワードを変更しました",
     "changeFailed": "変更失敗",
     "deactivated": "無効化しました",
-    "activated": "有効化しました"
+    "activated": "有効化しました",
+    "roleTrainee": "研修生",
+    "roleTraineeNote": "研修生は新規登録・変更登録・承認ができません（段取シートの発行・作業記録・USBへの出力はできます）"
   },
   "adminRaw": {
     "title": "RAWデータ",
@@ -1018,7 +1020,17 @@
     "pgTypeSwitchConfirm": "プログラムファイル形式を「{mode}」に切り替えます。\n登録済みのプログラムは未登録に戻ります（サーバ上のファイルは削除しません）。切替後にUSBから登録し直してください。\n続行しますか？",
     "pgTypeSwitched": "✅ プログラムファイル形式を切り替えました",
     "switchToSingle": "📄 単体ファイルに切替",
-    "switchToFolder": "📁 フォルダ単位に切替"
+    "switchToFolder": "📁 フォルダ単位に切替",
+    "deleteMc": "削除",
+    "deleteTitle": "このMCを削除",
+    "deleteLead": "新規登録を間違えたときに使います。削除すると元に戻せません。",
+    "deleteRule1": "削除できるのは、承認されたことがなく作業記録も無いMCだけです（旧システムから移行したMCは削除できません）。",
+    "deleteRule2": "段取シートの印刷履歴・変更履歴・図/写真/プログラムの登録も削除します（サーバ上のファイルは残ります）。",
+    "deleteRule3": "同じ加工IDを使うMC（共通加工）が無いときは、ツーリングなどの加工情報も削除します。",
+    "deleteConfirmLabel": "確認のため MC_id（{id}）を入力してください",
+    "deleting": "削除中...",
+    "deleteSubmit": "削除する",
+    "deleteFailed": "削除できませんでした"
   },
   "ncEdit": {
     "unsavedChangesConfirm": "保存されていない変更があります。このまま移動すると変更内容は失われます。よろしいですか？",
@@ -1151,6 +1163,7 @@
     "typeCorrection": "訂正",
     "majorChangeWarning": "⚠️ 大変更: バージョンの整数部が+1（例: 1.0001 → 2.0001）",
     "minorChangeNote": "小変更系: 100分の1位が+0.01（例: 1.0001 → 1.0101）",
+    "correctionKeepVersionNote": "訂正: バージョンは変わりません（入力ミスの訂正用。変更履歴には残ります）",
     "contentOptionalLabel": "内容（任意）",
     "sbDetailPlaceholder": "登録内容の補足（任意）",
     "detailPlaceholder": "変更の詳細内容を入力...",
@@ -2283,5 +2296,11 @@
   },
   "drawingPanel": {
     "noDrawingNo": "図面番号が登録されていません"
+  },
+  "lostSheetPast": {
+    "printedBy": "出力",
+    "collectedWithoutRecord": "作業記録なしで回収",
+    "reasonUnrecorded": "理由未記載",
+    "collectedAt": "回収"
   }
 }

@@ -6,9 +6,9 @@ import { adminUsersApi, AdminUserInfo } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 const ROLE_COLOR: Record<string, string> = {
-  ADMIN: "bg-red-100 text-red-700", OPERATOR: "bg-sky-100 text-sky-700", VIEWER: "bg-slate-100 text-slate-600",
+  ADMIN: "bg-red-100 text-red-700", OPERATOR: "bg-sky-100 text-sky-700", VIEWER: "bg-slate-100 text-slate-600", TRAINEE: "bg-amber-100 text-amber-700",
 };
-const ROLE_KEY: Record<string, string> = { ADMIN: "adminUsers.roleAdmin", OPERATOR: "adminUsers.roleOperator", VIEWER: "adminUsers.roleViewer" };
+const ROLE_KEY: Record<string, string> = { ADMIN: "adminUsers.roleAdmin", OPERATOR: "adminUsers.roleOperator", VIEWER: "adminUsers.roleViewer", TRAINEE: "adminUsers.roleTrainee" };
 const SYS_COLOR: Record<string, string> = {
   NC: "bg-teal-100 text-teal-700", MC: "bg-purple-100 text-purple-700", BOTH: "bg-amber-100 text-amber-700",
 };
@@ -162,7 +162,7 @@ export default function AdminUsersPage() {
             <select value={fltRole} onChange={e => setFltRole(e.target.value)}
               className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:ring-2 focus:ring-sky-400 focus:outline-none">
               <option value="">{t("adminUsers.roleAll", "ロール: すべて")}</option>
-              <option value="ADMIN">{t("adminUsers.roleAdmin","管理者")}</option><option value="OPERATOR">{t("adminUsers.roleOperator","作業者")}</option><option value="VIEWER">{t("adminUsers.roleViewer","閲覧者")}</option>
+              <option value="ADMIN">{t("adminUsers.roleAdmin","管理者")}</option><option value="OPERATOR">{t("adminUsers.roleOperator","作業者")}</option><option value="TRAINEE">{t("adminUsers.roleTrainee","研修生")}</option><option value="VIEWER">{t("adminUsers.roleViewer","閲覧者")}</option>
             </select>
             <select value={fltStatus} onChange={e => setFltStatus(e.target.value)}
               className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:ring-2 focus:ring-sky-400 focus:outline-none">
@@ -270,8 +270,11 @@ export default function AdminUsersPage() {
                 <div><label className="text-xs font-bold text-slate-500 block mb-1">{t("adminUsers.roleLabel", "ロール")}</label>
                   <select value={fRole2} onChange={e => setFRole2(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-sky-400 focus:outline-none">
-                    <option value="OPERATOR">{t("adminUsers.roleOperator","作業者")}</option><option value="VIEWER">{t("adminUsers.roleViewer","閲覧者")}</option><option value="ADMIN">{t("adminUsers.roleAdmin","管理者")}</option>
-                  </select></div>
+                    <option value="OPERATOR">{t("adminUsers.roleOperator","作業者")}</option><option value="TRAINEE">{t("adminUsers.roleTrainee","研修生")}</option><option value="VIEWER">{t("adminUsers.roleViewer","閲覧者")}</option><option value="ADMIN">{t("adminUsers.roleAdmin","管理者")}</option>
+                  </select>
+                  {fRole2 === "TRAINEE" && (
+                    <p className="text-[10px] text-amber-700 mt-1" data-testid="trainee-note">{t("adminUsers.roleTraineeNote", "研修生は新規登録・変更登録・承認ができません（段取シートの発行・作業記録・USBへの出力はできます）")}</p>
+                  )}</div>
                 <div className="flex items-center gap-2">
                   <input id="fCanApprove2" type="checkbox" checked={fCanApprove2} onChange={e => setFCanApprove2(e.target.checked)}
                     className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-400" />

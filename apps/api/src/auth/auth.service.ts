@@ -52,6 +52,12 @@ export class AuthService {
     const valid = await bcrypt.compare(body.password, user.passwordHash);
     if (!valid) throw new UnauthorizedException('パスワードが違います');
 
+    // [No.100] 研修生は新規登録・変更登録(編集セッション)を開始できない。
+    //   段取シートの発行・作業記録・USB出力はできる(各APIの @Roles に TRAINEE を含めている)。
+    if ((user.role as string) === 'TRAINEE' && body.session_type === 'edit') {
+      throw new ForbiddenException('研修生は新規登録・変更登録はできません（段取シートの発行・作業記録・USBへの出力はできます）');
+    }
+
     const expiresMs  = SESSION_EXPIRES_MS[body.session_type];
     const expiresSec = SESSION_EXPIRES_SEC[body.session_type];
     const expiresAt  = new Date(Date.now() + expiresMs);
@@ -117,6 +123,8 @@ export class AuthService {
     if (!user)          throw new UnauthorizedException('承認者が存在しません');
     if (!user.isActive) throw new ForbiddenException('アカウントが無効です');
     if (!user.canApprove) throw new ForbiddenException('承認資格がありません');
+    // [No.100] 研修生は承認できない
+    if ((user.role as string) === 'TRAINEE') throw new ForbiddenException('研修生は承認できません');
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) throw new UnauthorizedException('パスワードが違います');
     return user;

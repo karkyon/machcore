@@ -413,6 +413,23 @@ export default function McEditPage() {
   const scanInputRef  = React.useRef<HTMLInputElement>(null);
 
   const [saving, setSaving]   = useState(false);
+  // [No.93] 新規登録を間違えたMCの削除(管理者のみ)
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const handleDeleteMistaken = async () => {
+    if (!token) return;
+    setDeleting(true); setDeleteError(null);
+    try {
+      await mcApi.deleteMistaken(mcId, token);
+      logout();
+      router.push("/mc");
+    } catch (e: any) {
+      const msg = e?.response?.data?.message ?? tr("mcEditUi.deleteFailed", "削除できませんでした");
+      setDeleteError(Array.isArray(msg) ? msg.join(", ") : String(msg));
+    } finally { setDeleting(false); }
+  };
   const [saveError, setSaveError] = useState<string | null>(null);
   const [toast, setToast]     = useState<string | null>(null);
   const showToast = useCallback((msg: string) => {
@@ -1195,6 +1212,37 @@ export default function McEditPage() {
 
   return (
     <div className="h-screen flex flex-col bg-slate-50">
+      {/* [No.93] 新規登録を間違えたMCの削除(管理者のみ) */}
+      {deleteOpen && (
+        <div className="fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4" data-testid="mc-delete-modal">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="bg-red-600 text-white px-5 py-3 font-bold">{tr("mcEditUi.deleteTitle", "このMCを削除")}</div>
+            <div className="p-5 space-y-3 text-sm text-slate-700">
+              <p>{tr("mcEditUi.deleteLead", "新規登録を間違えたときに使います。削除すると元に戻せません。")}</p>
+              <ul className="list-disc pl-5 text-xs text-slate-500 space-y-0.5">
+                <li>{tr("mcEditUi.deleteRule1", "削除できるのは、承認されたことがなく作業記録も無いMCだけです（旧システムから移行したMCは削除できません）。")}</li>
+                <li>{tr("mcEditUi.deleteRule2", "段取シートの印刷履歴・変更履歴・図/写真/プログラムの登録も削除します（サーバ上のファイルは残ります）。")}</li>
+                <li>{tr("mcEditUi.deleteRule3", "同じ加工IDを使うMC（共通加工）が無いときは、ツーリングなどの加工情報も削除します。")}</li>
+              </ul>
+              <label className="block text-xs font-bold text-slate-500">
+                {tr("mcEditUi.deleteConfirmLabel", "確認のため MC_id（{id}）を入力してください").replace("{id}", String(mcId))}
+                <input value={deleteConfirm} onChange={e => setDeleteConfirm(e.target.value)} data-testid="mc-delete-confirm-input"
+                  className="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-red-400" />
+              </label>
+              {deleteError && <p className="text-xs font-bold text-red-600" data-testid="mc-delete-error">{deleteError}</p>}
+            </div>
+            <div className="px-5 pb-5 flex gap-3">
+              <button onClick={() => setDeleteOpen(false)} className="flex-1 border border-slate-300 rounded-xl py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50">
+                {tr("mcEditUi.cancel", "キャンセル")}
+              </button>
+              <button onClick={handleDeleteMistaken} disabled={deleting || deleteConfirm.trim() !== String(mcId)} data-testid="mc-delete-submit"
+                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white rounded-xl py-2.5 text-sm font-bold">
+                {deleting ? tr("mcEditUi.deleting", "削除中...") : tr("mcEditUi.deleteSubmit", "削除する")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* ヘッダー */}
       <header className="bg-slate-800 text-white px-5 py-2.5 flex items-center gap-3 shrink-0">
         <button
@@ -1328,6 +1376,13 @@ export default function McEditPage() {
                 router.push(`/mc/${mcId}`);
               }}
               className="text-red-200 hover:text-white">{tr("mcEditUi.cancel", "キャンセル")}</button>
+            {operator?.role === "ADMIN" && (
+              <button onClick={() => { setDeleteConfirm(""); setDeleteError(null); setDeleteOpen(true); }}
+                data-testid="mc-delete-open"
+                className="text-red-100 hover:text-white border border-red-300 hover:border-white rounded px-2 py-0.5">
+                {tr("mcEditUi.deleteMc", "削除")}
+              </button>
+            )}
             <button onClick={handleSave} disabled={saving}
               className="bg-white text-red-700 px-3 py-0.5 rounded font-bold hover:bg-red-50 disabled:opacity-50">
               {saving ? tr("mcEditUi.saving","保存中...") : sbMode ? tr("mcEditUi.sbStep1CompleteButton","STEP1完了 → STEP2(作業記録)へ") : tr("mcEditUi.workComplete","作業完了（登録）")}

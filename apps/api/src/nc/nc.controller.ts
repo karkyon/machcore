@@ -153,7 +153,7 @@ export class NcController {
 
   /** 段取シート回収完了（work_collected=true） */
   @UseGuards(AuthGuard("jwt"), RolesGuard, ProgramSessionGuard)
-  @Roles("OPERATOR", "ADMIN")
+  @Roles("OPERATOR", "ADMIN", "TRAINEE")
   @Put(":nc_id/setup-sheet-logs/:log_id/collect")
   async collectSetupSheet(
     @Param("nc_id", ParseIntPipe) ncId: number,
@@ -381,7 +381,7 @@ export class NcController {
 
   /** WR-02: 作業記録 新規登録 */
   @UseGuards(AuthGuard("jwt"), RolesGuard)
-  @Roles("OPERATOR", "ADMIN")
+  @Roles("OPERATOR", "ADMIN", "TRAINEE")
   @Post(":nc_id/work-records")
   createWorkRecord(
     @Param("nc_id", ParseIntPipe) id: number,
@@ -393,7 +393,7 @@ export class NcController {
 
     /** WR-03: 作業記録 更新 */
   @UseGuards(AuthGuard("jwt"), RolesGuard, ProgramSessionGuard)
-  @Roles("OPERATOR", "ADMIN")
+  @Roles("OPERATOR", "ADMIN", "TRAINEE")
   @Put(":nc_id/work-records/:record_id")
   updateWorkRecord(
     @Param("nc_id", ParseIntPipe) ncId: number,
@@ -514,7 +514,7 @@ export class NcController {
 
   /** NC-08b: ダイレクト印刷（JWT必須） */
   @UseGuards(AuthGuard("jwt"), RolesGuard, ProgramSessionGuard)
-  @Roles("OPERATOR", "ADMIN")
+  @Roles("OPERATOR", "ADMIN", "TRAINEE")
   @Post(":nc_id/direct-print")
   async directPrint(
     @Param("nc_id", ParseIntPipe) id: number,
@@ -531,7 +531,7 @@ export class NcController {
   //  [v113] MC側と同一パターン: ブラウザプレビューは常に透かし入り・DB記録なしとする
   //  (is_preview常時true。クライアント指定値は信用せずサーバー側で強制する)。
   @UseGuards(AuthGuard("jwt"), RolesGuard, ProgramSessionGuard)
-  @Roles("OPERATOR", "ADMIN")
+  @Roles("OPERATOR", "ADMIN", "TRAINEE")
   @Post(":nc_id/print")
   async generatePrint(
     @Param("nc_id", ParseIntPipe) id: number,
@@ -555,7 +555,7 @@ export class NcController {
 
   /** NC-08b: リピート段取シートPDF（プレビュー、JWT必須） — MC側repeat-printと同一パターン */
   @UseGuards(AuthGuard("jwt"), RolesGuard, ProgramSessionGuard)
-  @Roles("OPERATOR", "ADMIN")
+  @Roles("OPERATOR", "ADMIN", "TRAINEE")
   @Post(":nc_id/repeat-print")
   async repeatPrint(
     @Param("nc_id", ParseIntPipe) id: number,
@@ -577,7 +577,7 @@ export class NcController {
 
   /** NC-08c: リピート段取シート ダイレクト印刷（JWT必須） */
   @UseGuards(AuthGuard("jwt"), RolesGuard, ProgramSessionGuard)
-  @Roles("OPERATOR", "ADMIN")
+  @Roles("OPERATOR", "ADMIN", "TRAINEE")
   @Post(":nc_id/repeat-direct-print")
   async repeatDirectPrint(
     @Param("nc_id", ParseIntPipe) id: number,
@@ -612,7 +612,7 @@ export class NcController {
 
   /** [v076] UploadAgent連携: PG→USB専用チケット発行(MC側と同方式) */
   @UseGuards(AuthGuard("jwt"), RolesGuard, ProgramSessionGuard)
-  @Roles("OPERATOR", "ADMIN")
+  @Roles("OPERATOR", "ADMIN", "TRAINEE")
   @Post(":nc_id/pg-to-usb-ticket")
   async issuePgToUsbTicketNc(
     @Param("nc_id", ParseIntPipe) ncId: number,

@@ -459,7 +459,9 @@
     "passwordChanged": "Đã đổi mật khẩu",
     "changeFailed": "Thay đổi thất bại",
     "deactivated": "Đã ngừng hoạt động",
-    "activated": "Đã kích hoạt"
+    "activated": "Đã kích hoạt",
+    "roleTrainee": "Thực tập sinh",
+    "roleTraineeNote": "Thực tập sinh không thể đăng ký mới, đăng ký thay đổi hoặc phê duyệt (có thể xuất phiếu chuẩn bị, ghi hồ sơ công việc và xuất ra USB)"
   },
   "adminRaw": {
     "title": "Dữ liệu RAW",
@@ -1018,7 +1020,17 @@
     "pgTypeSwitchConfirm": "Chuyển định dạng tệp chương trình sang \"{mode}\".\nChương trình đã đăng ký sẽ trở về trạng thái chưa đăng ký (tệp trên máy chủ không bị xóa). Sau khi chuyển, vui lòng đăng ký lại từ USB.\nTiếp tục?",
     "pgTypeSwitched": "✅ Đã chuyển định dạng tệp chương trình",
     "switchToSingle": "📄 Chuyển sang tệp đơn",
-    "switchToFolder": "📁 Chuyển sang theo thư mục"
+    "switchToFolder": "📁 Chuyển sang theo thư mục",
+    "deleteMc": "Xóa",
+    "deleteTitle": "Xóa MC này",
+    "deleteLead": "Dùng khi đăng ký mới bị nhầm. Sau khi xóa không thể khôi phục.",
+    "deleteRule1": "Chỉ xóa được MC chưa từng được phê duyệt và không có hồ sơ công việc (không xóa được MC chuyển từ hệ thống cũ).",
+    "deleteRule2": "Lịch sử in phiếu chuẩn bị, lịch sử thay đổi và đăng ký hình/ảnh/chương trình cũng bị xóa (tệp trên máy chủ vẫn được giữ).",
+    "deleteRule3": "Nếu không có MC nào khác dùng cùng mã gia công (gia công chung), thông tin gia công như dụng cụ cũng bị xóa.",
+    "deleteConfirmLabel": "Để xác nhận, hãy nhập MC_id ({id})",
+    "deleting": "Đang xóa...",
+    "deleteSubmit": "Xóa",
+    "deleteFailed": "Không thể xóa"
   },
   "ncEdit": {
     "unsavedChangesConfirm": "Có thay đổi chưa được lưu. Nếu di chuyển bây giờ, thay đổi sẽ bị mất. Bạn có chắc chắn?",
@@ -1151,6 +1163,7 @@
     "typeCorrection": "Đính chính",
     "majorChangeWarning": "⚠️ Thay đổi lớn: Phần nguyên phiên bản +1（Ví dụ: 1.0001 → 2.0001）",
     "minorChangeNote": "Nhóm thay đổi nhỏ: Hàng phần trăm +0.01（Ví dụ: 1.0001 → 1.0101）",
+    "correctionKeepVersionNote": "Đính chính: Phiên bản không thay đổi (dùng để sửa lỗi nhập; vẫn được ghi vào lịch sử thay đổi)",
     "contentOptionalLabel": "Nội dung (tùy chọn)",
     "sbDetailPlaceholder": "Bổ sung nội dung đăng ký (tùy chọn)",
     "detailPlaceholder": "Nhập chi tiết nội dung thay đổi...",
@@ -2283,5 +2296,11 @@
   },
   "drawingPanel": {
     "noDrawingNo": "Chưa đăng ký số bản vẽ"
+  },
+  "lostSheetPast": {
+    "printedBy": "Xuất",
+    "collectedWithoutRecord": "Thu hồi không có hồ sơ công việc",
+    "reasonUnrecorded": "Chưa ghi lý do",
+    "collectedAt": "Thu hồi"
   }
 }

@@ -16,5 +16,5 @@ cd ~/projects/machcore-internal && git pull && python3 scripts/run_e2e_14.py --e
 `local/run_local.sh`(`local/prisma2sql.py` でスキーマ、`local/seed.py` で検証用データを作る)。
 
 ## テストデータ
-- 担当者 `E2E001`(作業者)/ `E2E900`(管理者)、パスワード `E2e@Test#2026` は複製DBにだけ `prepare.sql` で追加する
+- 担当者 `E2E001`(作業者)/ `E2E900`(管理者)/ `E2E100`(研修生)、パスワード `E2e@Test#2026` は複製DBにだけ `prepare.sql` で追加する
 - 段取シートは画面表示(MANUAL)にしてプリンタへ出さない。ファイルの格納先は一時フォルダ

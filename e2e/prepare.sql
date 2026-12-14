@@ -10,3 +10,7 @@ VALUES ('E2E001','E2E 作業者',:'pw_hash','OPERATOR',true,true,'BOTH',now()),
 UPDATE company_settings SET print_mode='MANUAL', mc_printer=NULL, nc_printer=NULL, printer_name=NULL;
 -- ファイルの書き込み(段取シートPDFの保存・アップロード)は本番の格納先ではなく E2E 用の一時フォルダへ
 UPDATE company_settings SET upload_base_path=:'storage', mc_storage_path=:'storage' || '/MC/files', nc_storage_path=:'storage' || '/NC/files';
+-- [No.100] 研修生(E2E100)。承認資格を付けても承認できないことを確かめるため can_approve=true
+DELETE FROM users WHERE employee_code='E2E100';
+INSERT INTO users(employee_code,name,password_hash,role,is_active,can_approve,system_type,updated_at)
+VALUES ('E2E100','E2E 研修生',:'pw_hash','TRAINEE',true,true,'BOTH',now());

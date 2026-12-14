@@ -11,6 +11,8 @@ enum UserRole {
   VIEWER
   OPERATOR
   ADMIN
+  // [No.100] 研修生: 新規登録・変更登録・承認はできない(段取シート発行・作業記録・USB出力は可)
+  TRAINEE
   @@map("user_role")
 }
 

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { AppLoggerService } from '../common/app-logger.service';
 import { appendDrawingPages } from '../common/drawing-pages';
 import * as fs from 'fs';
@@ -1815,6 +1815,12 @@ export class McService {
       },
     });
     const logsAsc = [...rows].sort((a, b) => a.id - b.id);
+    // [No.50] 作業記録なしで回収した人(lost_by)の名前も返す(作業記録画面の過去記録に表示)
+    const lostByIds = [...new Set(rows.map(r => r.lostBy).filter((v): v is number => v != null))];
+    const lostByUsers = lostByIds.length
+      ? await this.prisma.user.findMany({ where: { id: { in: lostByIds } }, select: { id: true, name: true } })
+      : [];
+    const lostByName = new Map(lostByUsers.map(u => [u.id, u.name]));
     return rows.map(r => {
       const rank = logsAsc.findIndex(x => x.id === r.id) + 1;
       return {
@@ -1837,6 +1843,7 @@ export class McService {
         lost_reason:    r.lostReason ?? null,
         lost_detail:    r.lostDetail ?? null,
         lost_at:        r.lostAt     ?? null,
+        lost_by_name:   r.lostBy != null ? (lostByName.get(r.lostBy) ?? null) : null,
       };
     });
   }
@@ -2359,6 +2366,56 @@ export class McService {
   // ══════════════════════════════════════════
   // 共通部品: 解除 (F-04)
   // ══════════════════════════════════════════
+  // ══════════════════════════════════════════
+  // [No.93] 新規登録を間違えたMCの削除(管理者のみ)
+  //   対象は「まだ承認されたことがない」「作業記録が無い」「旧システムから移行したものではない」MCに限る。
+  //   段取シートの印刷履歴・変更履歴・ファイルの登録(DB)は一緒に削除する(サーバ上のファイルは消さない)。
+  //   同じ加工IDを使う他のMC(共通加工)が無ければ加工情報(ツーリング等)も削除する。
+  //   削除した内容はシステムログ(category=MC_DELETE)に残す。
+  // ══════════════════════════════════════════
+  async deleteMistakenRegistration(id: number, operatorId: number) {
+    const mc = await this.prisma.mcProgram.findUnique({
+      where: { id },
+      include: {
+        part: { select: { partId: true, name: true, drawingNo: true } },
+        machining: { select: { machiningId: true, version: true, mcProcessNo: true } },
+        _count: { select: { workRecords: true, setupSheetLogs: true, files: true } },
+      },
+    });
+    if (!mc) throw new NotFoundException(`MC_id ${id} が存在しません`);
+    const effective = mc.status === 'CHANGING' ? (mc.preChangingStatus ?? 'NEW') : mc.status;
+    const approvedBefore = await this.prisma.mcChangeHistory.count({ where: { mcProgramId: id, changeType: 'APPROVAL' } });
+    // 旧システムから移行したMCは、変更履歴の日時が mc_programs の作成(コンバート)日時より前になる
+    //   (新規登録したMCは legacy_mcid に加工IDが入るため legacy_mcid では見分けられない)
+    const migratedHistory = await this.prisma.mcChangeHistory.count({
+      where: { mcProgramId: id, changedAt: { lt: new Date(mc.createdAt.getTime() - 60_000) } },
+    });
+    if (migratedHistory > 0) throw new ConflictException('旧システムから移行したMCは削除できません');
+    if (effective === 'APPROVED' || mc.approvedAt || approvedBefore > 0) throw new ConflictException('承認されたことがあるMCは削除できません');
+    if (mc._count.workRecords > 0) throw new ConflictException(`作業記録が ${mc._count.workRecords} 件あるため削除できません`);
+
+    const others = await this.prisma.mcProgram.count({ where: { machiningId: mc.machiningId, id: { not: id } } });
+    const snapshot = {
+      mc_id: id, status: mc.status, part_id: (mc as any).part?.partId ?? null, part_name: (mc as any).part?.name ?? null,
+      drawing_no: (mc as any).part?.drawingNo ?? null, machining_id: mc.machiningId, version: (mc as any).machining?.version ?? null,
+      process_no: (mc as any).machining?.mcProcessNo ?? null, setup_sheet_logs: mc._count.setupSheetLogs, files: mc._count.files,
+      machining_deleted: others === 0, deleted_by: operatorId,
+    };
+    await this.prisma.$transaction(async (tx) => {
+      await tx.workSession.deleteMany({ where: { mcProgramId: id } });
+      await tx.operationLog.updateMany({ where: { mcProgramId: id }, data: { mcProgramId: null } });
+      await tx.mcSetupSheetLog.deleteMany({ where: { mcProgramId: id } });
+      await tx.mcChangeHistory.deleteMany({ where: { mcProgramId: id } });
+      await tx.mcFile.deleteMany({ where: { mcProgramId: id } });
+      await tx.mcProgram.delete({ where: { id } });
+      if (others === 0) await tx.mcMachiningDetail.delete({ where: { machiningId: mc.machiningId } });
+      await tx.systemLog.create({
+        data: { level: 'INFO', category: 'MC_DELETE', message: `MC ${id} を削除しました(新規登録の取り消し)`, detail: snapshot as any },
+      });
+    });
+    return { mc_id: id, message: `MC ${id} を削除しました` };
+  }
+
   async unregisterCommonPart(mcProgramId: number, operatorId: number) {
     const prog = await this.prisma.mcProgram.findUnique({ where: { id: mcProgramId } });
     if (!prog) throw new NotFoundException(`mc_program_id ${mcProgramId} が存在しません`);

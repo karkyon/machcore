@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import AuthModal from "@/components/auth/AuthModal";
 import { calcKadouMinutes, fmtKadouMinutes } from "@/lib/kadouTime";
 import { toJstDateString, toJstDateTimeString, toJstYearMonthDayTimeString } from "@/lib/dateUtils";
+import { LostSheetPastItems } from "@/components/shared/LostSheetPastItems";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 // ── 共通コンポーネント ──────────────────────────────────────────
@@ -659,6 +660,7 @@ function McRecordPageInner() {
 
   const [detail, setDetail] = useState<McDetail | null>(null);
   const [setupSheets, setSetupSheets] = useState<McSetupSheetLog[]>([]);
+  const [lostSheets, setLostSheets] = useState<McSetupSheetLog[]>([]);
   const [selectedSheet, setSelectedSheet] = useState<McSetupSheetLog | null>(null);
   const [records, setRecords] = useState<McWorkRecord[]>([]);
   const [machines, setMachines] = useState<Machine[]>([]);
@@ -746,7 +748,10 @@ function McRecordPageInner() {
     }).catch(() => {});
     mcApi.setupSheetLogs(mcId).then(r => {
       // [バグ修正] 行方不明/回収済み処理(is_lost)されたシートも除外する。
-      const sheets = ((r as any).data ?? []).filter((s: McSetupSheetLog) => !s.work_collected && !(s as any).is_lost);
+      const all = ((r as any).data ?? []) as McSetupSheetLog[];
+      const sheets = all.filter((s: McSetupSheetLog) => !s.work_collected && !(s as any).is_lost);
+      // [No.50] 作業記録なしで回収済みにした段取シートは過去記録に表示する
+      setLostSheets(all.filter(s => s.is_lost));
       setSetupSheets(sheets);
       if (sheets.length > 0) setSelectedSheet(sheets[0]);
     }).catch(() => {});
@@ -1315,7 +1320,7 @@ function McRecordPageInner() {
           ) : (
             <div className="divide-y divide-slate-100">
               {setupSheets.map(s => (
-                <button key={s.id} onClick={() => { machineTouchedRef.current = false; setSelectedSheet(s); }}
+                <button key={s.id} data-sheet-id={s.id} onClick={() => { machineTouchedRef.current = false; setSelectedSheet(s); }}
                   className={`w-full text-left px-3 py-2 text-xs transition-colors ${selectedSheet?.id===s.id ? "bg-teal-50 border-l-2 border-teal-500" : "hover:bg-slate-50"}`}>
                   <div className="font-bold text-slate-700">{fmtDate(s.printed_at)}</div>
                   <div className="text-slate-400">Ver{s.version ?? "—"} {s.operator_name ?? ""}</div>
@@ -1327,7 +1332,7 @@ function McRecordPageInner() {
           <div className="px-3 py-2 border-t border-b border-slate-100 mt-2">
             <p className="text-[10px] font-bold text-slate-400 uppercase">{tr("mcRecordPage.pastRecordsTitle", "過去記録")}</p>
           </div>
-          {records.length === 0 ? (
+          {records.length === 0 && lostSheets.length === 0 ? (
             <div className="px-3 py-2 text-xs text-slate-400">{tr("mcRecordPage.noneShort2", "なし")}</div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -1342,6 +1347,7 @@ function McRecordPageInner() {
                   <div className="text-slate-400">{fmtMin(r.setup_time_min)} / {fmtMin(r.machining_time_min)}</div>
                 </button>
               ))}
+              <LostSheetPastItems sheets={lostSheets} />
             </div>
           )}
         </div>

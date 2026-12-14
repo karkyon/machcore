@@ -739,7 +739,10 @@ export class NcService {
     // MCと同一規則(common/version.util.ts): 大変更/新規登録/試作登録=整数部+1(YYは00)、
     // それ以外=100分の1位+1。旧NCの整数Ver(101等)が残っていても X.YYZZ に読み替えて計算する。
     const verBefore  = normalizeVersion(nc.machining?.version ?? "1.0001", { legacyNcInt: true });
-    const newVersion = bumpVersion(nc.machining?.version ?? "1.0001", changeType, { legacyNcInt: true });
+    // [No.74] 「訂正」は入力ミスの訂正なのでバージョンを上げない(履歴には残す)。MCとそろえる
+    const newVersion = changeType === "訂正"
+      ? verBefore
+      : bumpVersion(nc.machining?.version ?? "1.0001", changeType, { legacyNcInt: true });
     const content    = `${changeType}${changeDetail ? " " + changeDetail : ""}`;
 
     return this.prisma.$transaction(async (tx) => {
@@ -919,6 +922,12 @@ export class NcService {
       orderBy: { printedAt: "desc" },
       include: { operator: { select: { id: true, name: true } } },
     });
+    // [No.50] 作業記録なしで回収した人(lost_by)の名前も返す(作業記録画面の過去記録に表示)
+    const lostByIds = [...new Set(rows.map(r => r.lostBy).filter((v): v is number => v != null))];
+    const lostByUsers = lostByIds.length
+      ? await this.prisma.user.findMany({ where: { id: { in: lostByIds } }, select: { id: true, name: true } })
+      : [];
+    const lostByName = new Map(lostByUsers.map(u => [u.id, u.name]));
     return rows.map(r => ({
       id: r.id, printed_at: r.printedAt, version: r.version ?? null,
       operator_name: r.operator?.name ?? null,
@@ -937,6 +946,7 @@ export class NcService {
       lost_reason: (r as any).lostReason ?? null,
       lost_detail: (r as any).lostDetail ?? null,
       lost_at:     (r as any).lostAt     ?? null,
+      lost_by_name: r.lostBy != null ? (lostByName.get(r.lostBy) ?? null) : null,
     }));
   }
 

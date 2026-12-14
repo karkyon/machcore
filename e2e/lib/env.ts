@@ -5,3 +5,4 @@ export const INSTANCE = (process.env.E2E_INSTANCE || 'internal') as 'internal' |
 export const OP_CODE = 'E2E001';
 export const ADMIN_CODE = 'E2E900';
 export const PASSWORD = 'E2e@Test#2026';
+export const TRAINEE_CODE = 'E2E100';

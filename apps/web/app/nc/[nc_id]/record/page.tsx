@@ -5,6 +5,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback, Suspense } f
 import { useSearchParams } from "next/navigation";
 import { useParams, useRouter } from "next/navigation";
 import { toJstMonthDayString, toJstTimeString, toJstDateString, toJstYearMonthDayTimeString } from "@/lib/dateUtils";
+import { LostSheetPastItems, type LostSheet } from "@/components/shared/LostSheetPastItems";
 import {
   ncApi, workRecordsApi, machinesApi, usersApi, authApi,
   NcDetail, WorkRecord, Machine, UserInfo, SetupSheetLog,
@@ -129,6 +130,7 @@ function RecordPageInner() {
 
   const [nc,       setNc]       = useState<NcDetail | null>(null);
   const [setupSheets, setSetupSheets] = useState<SetupSheetLog[]>([]);
+  const [lostSheets, setLostSheets] = useState<LostSheet[]>([]);
   const [selectedSheet, setSelectedSheet] = useState<SetupSheetLog | null>(null);
   const [machines, setMachines] = useState<Machine[]>([]);
   const [allUsers, setAllUsers] = useState<UserInfo[]>([]);
@@ -196,6 +198,8 @@ function RecordPageInner() {
       setNc(ncRes.data);
       // [バグ修正] 行方不明/回収済み処理(is_lost)されたシートも除外する。
       setSetupSheets((sheetRes.data as any[]).filter(s => !s.work_collected && !s.is_lost));
+      // [No.50] 作業記録なしで回収済みにした段取シートは過去記録に表示する
+      setLostSheets((sheetRes.data as any[]).filter(s => s.is_lost));
       // [バグ修正] ここでisActiveフィルタをかけて非アクティブ機械をstateから
       // 完全に除外していたため、過去記録がその機械を使っていた場合に
       // machines.find()がヒットせず選択済み表示ができなかった。フィルタは
@@ -598,7 +602,7 @@ function RecordPageInner() {
           <div className="px-3 py-2 border-t border-b border-slate-100 mt-2">
             <p className="text-[10px] font-bold text-slate-400 uppercase">{tr("ncRecordPage.pastRecordsTitle2", "過去記録")}</p>
           </div>
-          {records.length === 0 ? (
+          {records.length === 0 && lostSheets.length === 0 ? (
             <div className="px-3 py-2 text-xs text-slate-400">{tr("ncRecordPage.noneShort3", "なし")}</div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -613,6 +617,7 @@ function RecordPageInner() {
                   <div className="text-slate-400">{fmtMin(r.setup_time)} / {fmtMin(r.machining_time)}</div>
                 </button>
               ))}
+              <LostSheetPastItems sheets={lostSheets} />
             </div>
           )}
         </div>

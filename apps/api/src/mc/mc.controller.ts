@@ -213,6 +213,14 @@ export class McController {
     return this.mc.revert(id);
   }
 
+  // ── [No.93] 新規登録を間違えたMCの削除(管理者のみ) ─
+  @UseGuards(AuthGuard('jwt'), RolesGuard, ProgramSessionGuard)
+  @Roles('ADMIN')
+  @Delete(':mc_id')
+  deleteMistaken(@Param('mc_id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.mc.deleteMistakenRegistration(id, req.user.id);
+  }
+
   // ── 承認 ─────────────────────────────────────
   // [v094] 承認は編集セッション(JWT)とは切り離し、承認者自身のID+パスワードを
   // その場で検証する(旧ACCESS「承認します」フォーム相当)。承認資格(canApprove)を
@@ -303,7 +311,7 @@ export class McController {
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Post(':mc_id/work-records')
   createWorkRecord(
     @Param('mc_id', ParseIntPipe) id: number,
@@ -314,7 +322,7 @@ export class McController {
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Put(':mc_id/work-records/:record_id')
   updateWorkRecord(
     @Param('mc_id', ParseIntPipe) id: number,
@@ -358,7 +366,7 @@ export class McController {
 
   /** 段取シート回収完了（work_collected=true） */
   @UseGuards(AuthGuard('jwt'), RolesGuard, ProgramSessionGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Put(':mc_id/setup-sheet-logs/:log_id/collect')
   async collectSetupSheet(
     @Param('mc_id',  ParseIntPipe) _mcId:  number,
@@ -523,7 +531,7 @@ export class McController {
   // 参照モード画面から「PG→USB」を行う際に使用。
   // Bearerトークン自体はAgentに渡さず、ワンタイムチケットのみを渡す。
   @UseGuards(AuthGuard('jwt'), RolesGuard, ProgramSessionGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Post(':mc_id/pg-to-usb-ticket')
   async issuePgToUsbTicket(
     @Param('mc_id', ParseIntPipe) mcId: number,
@@ -753,7 +761,7 @@ export class McController {
 
   // ── リピート段取シートPDF（プレビュー）──────────────────────────
   @UseGuards(AuthGuard('jwt'), RolesGuard, ProgramSessionGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Post(':mc_id/repeat-print')
   async repeatPrint(
     @Param('mc_id', ParseIntPipe) id: number,
@@ -775,7 +783,7 @@ export class McController {
 
   // ── リピート段取シート ダイレクト印刷 ──────────────────────────
   @UseGuards(AuthGuard('jwt'), RolesGuard, ProgramSessionGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Post(':mc_id/repeat-direct-print')
   async repeatDirectPrint(
     @Param('mc_id', ParseIntPipe) id: number,
@@ -829,7 +837,7 @@ export class McController {
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard, ProgramSessionGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Post(':mc_id/print')
   async generatePrint(
     @Param('mc_id', ParseIntPipe) id: number,
@@ -853,7 +861,7 @@ export class McController {
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard, ProgramSessionGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Post(':mc_id/direct-print')
   async directPrint(
     @Param('mc_id', ParseIntPipe) id: number,
@@ -894,7 +902,7 @@ export class McController {
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Put('timecards/:id')
   updateTimecard(
     @Param('id', ParseIntPipe) id: number,
@@ -904,7 +912,7 @@ export class McController {
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Post('timecards/init')
   initTimecards(
     @Body() body: { work_date: string },
@@ -914,7 +922,7 @@ export class McController {
   }
 
   @UseGuards(AuthGuard('jwt'), RolesGuard)
-  @Roles('OPERATOR', 'ADMIN')
+  @Roles('OPERATOR', 'ADMIN', 'TRAINEE')
   @Post('timecards')
   createTimecard(@Body() body: {
     machine_id: number;

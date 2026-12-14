@@ -516,7 +516,7 @@ export type AdminUserInfo = {
   employeeCode: string;
   name: string;
   nameKana: string | null;
-  role: 'VIEWER' | 'OPERATOR' | 'ADMIN';
+  role: 'VIEWER' | 'OPERATOR' | 'ADMIN' | 'TRAINEE';
   isActive: boolean;
   systemType: 'NC' | 'MC' | 'BOTH';
   canApprove: boolean;
@@ -530,14 +530,14 @@ export type CreateAdminUserBody = {
   name: string;
   name_kana?: string;
   password: string;
-  role?: 'VIEWER' | 'OPERATOR' | 'ADMIN';
+  role?: 'VIEWER' | 'OPERATOR' | 'ADMIN' | 'TRAINEE';
   can_approve?: boolean;
 };
 
 export type UpdateAdminUserBody = {
   name?: string;
   name_kana?: string;
-  role?: 'VIEWER' | 'OPERATOR' | 'ADMIN';
+  role?: 'VIEWER' | 'OPERATOR' | 'ADMIN' | 'TRAINEE';
   is_active?: boolean;
   system_type?: 'NC' | 'MC' | 'BOTH';
   can_approve?: boolean;
@@ -895,6 +895,7 @@ export type McSetupSheetLog = {
   lost_reason:    string | null;
   lost_detail:    string | null;
   lost_at:        string | null;
+  lost_by_name?:  string | null;
 };
 
 export type CreateMcWorkRecordBody = {
@@ -1008,6 +1009,9 @@ export const mcApi = {
     api.put(`/mc/timecards/${id}`, body, { headers: { Authorization: `Bearer ${token}` } }),
   initTimecards:   (workDate: string, token: string) =>
     api.post('/mc/timecards/init', { work_date: workDate }, { headers: { Authorization: `Bearer ${token}` } }),
+  // [No.93] 新規登録を間違えたMCの削除(管理者のみ・承認歴/作業記録が無いMC)
+  deleteMistaken: (mcId: number, token: string) =>
+    api.delete(`/mc/${mcId}`, { headers: { Authorization: `Bearer ${token}` } }),
   revert: (mcId: number, token: string) =>
     api.patch(`/mc/${mcId}/revert`, {}, { headers: { Authorization: `Bearer ${token}` } }),
   finalize: (mcId: number, changeType: string, changeDetail: string | undefined, token: string) =>

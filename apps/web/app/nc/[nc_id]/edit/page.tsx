@@ -1250,6 +1250,8 @@ export default function NcEditPage() {
                 </div>
                 {kanryoType === "大変更" ? (
                   <p className="text-xs text-red-600 mt-1.5 font-bold">{tr("ncEditUi.majorChangeWarning", "⚠️ 大変更: バージョンの整数部が+1（例: 1.0001 → 2.0001）")}</p>
+                ) : kanryoType === "訂正" ? (
+                  <p className="text-xs text-sky-600 mt-1.5 font-bold">{tr("ncEditUi.correctionKeepVersionNote", "訂正: バージョンは変わりません（入力ミスの訂正用。変更履歴には残ります）")}</p>
                 ) : (
                   <p className="text-xs text-sky-600 mt-1.5">{tr("ncEditUi.minorChangeNote", "小変更系: 100分の1位が+0.01（例: 1.0001 → 1.0101）")}</p>
                 )}

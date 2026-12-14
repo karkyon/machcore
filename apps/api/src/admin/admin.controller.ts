@@ -434,7 +434,7 @@ export class AdminController {
     name: string;
     name_kana?: string;
     password: string;
-    role?: 'VIEWER' | 'OPERATOR' | 'ADMIN';
+    role?: 'VIEWER' | 'OPERATOR' | 'ADMIN' | 'TRAINEE';
     can_approve?: boolean;
     system_type?: 'NC' | 'MC' | 'BOTH';
   }) {
@@ -498,7 +498,7 @@ export class AdminController {
     @Body() body: {
       name?: string;
       name_kana?: string;
-      role?: 'VIEWER' | 'OPERATOR' | 'ADMIN';
+      role?: 'VIEWER' | 'OPERATOR' | 'ADMIN' | 'TRAINEE';
       is_active?: boolean;
       system_type?: 'NC' | 'MC' | 'BOTH';
       can_approve?: boolean;
