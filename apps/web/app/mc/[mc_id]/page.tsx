@@ -597,15 +597,43 @@ export default function McDetailPage() {
                 </div>
                 {/* ── 行2.5: プログラムファイル / PG作成者 / SAVE DATE（3列統合。旧Accessﾏｼﾆﾝｸﾞ画面相当）── */}
                 {(() => {
-                  const pgFile = d.files?.find(f => f.file_type === "PROGRAM");
+                  // [No.113] フォルダ単位では、フォルダ内のどのファイルが先頭に来るか決まっておらず、
+                  //   サブプログラム(例 1602.SPF)が「プログラムファイル」として表示されていた。
+                  //   フォルダ単位は ①主Oナンバと同じ名前のファイル ②メイン判定(pgRole=MAIN)のファイル の順で表示し、
+                  //   どちらも無ければファイル名は出さずフォルダ名だけを表示する。単体ファイルは従来どおり。
+                  const pgFiles = (d.files ?? []).filter(f => f.file_type === "PROGRAM");
+                  const baseOf = (v?: string | null) => (v ?? "").split(/[\\/]/).pop()!.trim().toUpperCase();
+                  const stemOf = (v?: string | null) => baseOf(v).replace(/\.[^.]+$/, "").replace(/^[O:]/, "");
+                  const oNo = (d.oNumber ?? "").trim();
+                  const pgFile = !d.pgIsFolder
+                    ? pgFiles[0]
+                    : (oNo
+                        ? (pgFiles.find(f => baseOf(f.original_name) === baseOf(oNo))
+                          ?? pgFiles.find(f => stemOf(f.original_name) === stemOf(oNo) && /\.MPF$/i.test(f.original_name)))
+                        : undefined)
+                      ?? pgFiles.find(f => (f as any).pgRole === "MAIN");
+                  const folderOnly = !!d.pgIsFolder && !pgFile && pgFiles.length > 0;
                   return (
                     <div className="grid grid-cols-3 divide-x divide-slate-100 bg-amber-50/40">
                       <div className="px-4 py-3">
                         <div className="text-[10px] font-bold text-amber-600 uppercase tracking-wide mb-1">{tr("mcDetailPage.programFileLabel2", "プログラムファイル")}</div>
-                        {pgFile ? (
+                        {folderOnly ? (
                           <>
                             <div className="font-mono font-semibold text-slate-800 text-sm flex items-center gap-1.5 flex-wrap">
-                              {pgFile.original_name}
+                              <span data-testid="mc-program-file-name">{d.pgFolderName ?? ""}</span>
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-100 text-violet-700 border border-violet-200">
+                                {tr("mcDetailPage.folderUnitBadge", "📁 フォルダ単位")}{tr("mcDetailPage.folderFileCount", "（{n}ファイル）").replace("{n}", String(pgFiles.length))}
+                              </span>
+                            </div>
+                            <button type="button" onClick={() => setNewPgViewerOpen(true)}
+                              className="text-[10px] text-teal-600 hover:text-teal-800 font-mono mt-0.5 underline decoration-dotted text-left">
+                              📁 {`MC/files/Programs/${d.machiningId}/${d.pgFolderName ?? ""}`}
+                            </button>
+                          </>
+                        ) : pgFile ? (
+                          <>
+                            <div className="font-mono font-semibold text-slate-800 text-sm flex items-center gap-1.5 flex-wrap">
+                              <span data-testid="mc-program-file-name">{pgFile.original_name}</span>
                               {d.pgIsFolder ? (
                                 <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-violet-100 text-violet-700 border border-violet-200">
                                   {tr("mcDetailPage.folderUnitBadge", "📁 フォルダ単位")}{d.pgFolderName ? `: ${d.pgFolderName}` : ""}

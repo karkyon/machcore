@@ -1328,7 +1328,8 @@
     "statusNew2": "新規",
     "statusPendingApproval2": "未承認",
     "statusApproved2": "承認済",
-    "statusChanging2": "変更中"
+    "statusChanging2": "変更中",
+    "folderFileCount": "（{n}ファイル）"
   },
   "mcRecordPage": {
     "yearPlaceholder": "年",

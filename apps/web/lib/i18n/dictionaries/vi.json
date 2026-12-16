@@ -1328,7 +1328,8 @@
     "statusNew2": "Mới",
     "statusPendingApproval2": "Chưa duyệt",
     "statusApproved2": "Đã duyệt",
-    "statusChanging2": "Đang thay đổi"
+    "statusChanging2": "Đang thay đổi",
+    "folderFileCount": "（{n} file）"
   },
   "mcRecordPage": {
     "yearPlaceholder": "Năm",
