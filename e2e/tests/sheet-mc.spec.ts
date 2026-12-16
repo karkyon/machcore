@@ -21,8 +21,10 @@ test.describe('MC段取シート', () => {
     const { items } = await repeatSheet(request, id, { machine_id: (await activeMachine('MC')).id, quantity: 5 });
     const sig = lines(items).find(l => /^Ver\./.test(l.text) && l.text.includes('承認') && l.text.includes('作成'));
     expect(sig, '署名欄の行が見つからない').toBeTruthy();
-    if (mc?.approver) expect(sig!.text).toContain(mc.approver);
-    if (mc?.creator) expect(sig!.text).toContain(mc.creator);
+    // 氏名の空白(全角・半角)は PDF では半角になるため、空白を除いて比べる
+    const ns = (v: string) => v.replace(/[\s\u3000]+/g, '');
+    if (mc?.approver) expect(ns(sig!.text)).toContain(ns(mc.approver));
+    if (mc?.creator) expect(ns(sig!.text)).toContain(ns(mc.creator));
   });
 
   test('No.106 T121 のような T 番号が1行に収まる(折り返さない)', async ({ request }) => {

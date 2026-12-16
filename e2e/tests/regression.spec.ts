@@ -26,10 +26,10 @@ test.describe('回帰(対応済み課題)', () => {
     await page.goto(`/mc/${id}`);
     await page.getByRole('button', { name: 'ワークオフセット' }).click();
     await expect(page.getByText(/ワークオフセット \(\d+レコード\)/)).toBeVisible();
-    const body = await page.locator('body').innerText();
-    const pos = want.map(g => body.indexOf(g));
-    expect(pos.every(p => p >= 0)).toBeTruthy();
-    expect([...pos].sort((a, b) => a - b)).toEqual(pos);
+    // ワークオフセット表(見出しが G X Y Z)の1列目(G)だけを上から読む
+    const table = page.locator('table', { has: page.locator('th', { hasText: /^G$/ }) }).first();
+    const shown = (await table.locator('tbody tr td:first-child').allInnerTexts()).map(t => t.trim());
+    expect(shown).toEqual(want.map((g: string | null) => (g ?? '').trim()));
   });
 
   test('No.5/No.39 MC詳細の時間表記が 0h0m0s(小文字)', async ({ page }) => {

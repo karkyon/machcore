@@ -4,7 +4,7 @@ import * as path from 'path';
 import { workSession, bearer } from '../lib/api';
 import { pdfTexts, lines } from '../lib/pdf';
 import { anyNc } from '../lib/data';
-import { one } from '../lib/db';
+import { one, q } from '../lib/db';
 import { PASSWORD, ADMIN_CODE } from '../lib/env';
 
 // 12/11 対応分(No.36 図面の常時表示 / No.109 工程切り替えの枠 / No.104 機械一覧の列名 / No.87・No.99 NC段取シート)
@@ -16,27 +16,48 @@ async function shot(page: Page, name: string) {
 }
 const norm = (s: string) => s.replace(/\s+/g, '');
 
-/** 同じ部品に工程が2つ以上ある MC / NC */
+/** 同じ部品に工程が2つ以上ある MC / NC と、その工程の機械のうち表示が一番長いもの(折り返しやすいもの) */
 async function mcWithProcesses() {
-  return one<{ id: number }>(`
-    SELECT p.id FROM mc_programs p JOIN parts pt ON pt.id=p.part_id
-    WHERE pt.part_id IN (SELECT pt2.part_id FROM mc_programs p2 JOIN parts pt2 ON pt2.id=p2.part_id GROUP BY pt2.part_id HAVING count(*)>=2)
-    ORDER BY p.id LIMIT 1`);
+  return one<{ id: number; code: string }>(`
+    SELECT p.id, m.machine_code code FROM mc_programs p JOIN parts pt ON pt.id=p.part_id
+    JOIN mc_machining_details d ON d.machining_id=p.machining_id JOIN machines m ON m.id=d.machine_id
+    WHERE p.part_id IN (SELECT part_id FROM mc_programs GROUP BY part_id HAVING count(*)>=2)
+    ORDER BY length(m.machine_code)+length(m.machine_name) DESC, p.id LIMIT 1`);
 }
 async function ncWithProcesses() {
-  return one<{ id: number }>(`
-    SELECT p.id FROM nc_programs p WHERE p.part_id IN (SELECT part_id FROM nc_programs GROUP BY part_id HAVING count(*)>=2)
-    ORDER BY p.id LIMIT 1`);
+  return one<{ id: number; code: string }>(`
+    SELECT p.id, m.machine_code code FROM nc_programs p
+    JOIN nc_machining_details d ON d.k_id=p.machining_id JOIN machines m ON m.id=d.machine_id
+    WHERE p.part_id IN (SELECT part_id FROM nc_programs GROUP BY part_id HAVING count(*)>=2)
+    ORDER BY length(m.machine_code)+length(m.machine_name) DESC, p.id LIMIT 1`);
+}
+
+/** Ridoc に図面が登録されている MC / NC を探す(図面番号が Ridoc に無い部品では画像が出ないため)。
+ *  Ridoc は初回の応答が遅いことがあるので1件ずつ問い合わせ、見つかった最初のものを使う */
+async function withRidocDrawing(request: any, sys: 'mc' | 'nc'): Promise<number | null> {
+  const t = sys === 'mc' ? 'mc_programs' : 'nc_programs';
+  const rows = await q<{ id: number }>(`SELECT p.id FROM ${t} p JOIN parts pt ON pt.id=p.part_id
+    WHERE pt.drawing_no IS NOT NULL AND pt.drawing_no<>'' AND p.status='APPROVED' ORDER BY p.id DESC LIMIT 15`);
+  for (const r of rows) {
+    const res = await request.get(`/api/${sys}/${r.id}/drawing-images`, { timeout: 60_000 }).catch(() => null);
+    if (res && res.ok()) {
+      const j = await res.json().catch(() => ({}));
+      if ((j.totalCount ?? j.candidates?.length ?? 0) > 0) return r.id;
+    }
+  }
+  return null;
 }
 
 test.describe('詳細画面のレイアウト', () => {
-  test('No.36 MC詳細: Ridoc図面が右半分に常に表示され、「写真・図」タブには出ない', async ({ page }) => {
-    const mc = await one<{ id: number }>(`SELECT p.id FROM mc_programs p JOIN parts pt ON pt.id=p.part_id WHERE pt.drawing_no IS NOT NULL AND p.status='APPROVED' ORDER BY p.id LIMIT 1`);
-    await page.goto(`/mc/${mc!.id}`);
+  test('No.36 MC詳細: Ridoc図面が右半分に常に表示され、「写真・図」タブには出ない', async ({ page, request }) => {
+    test.setTimeout(240_000);
+    const id = await withRidocDrawing(request, 'mc');
+    test.skip(!id, 'Ridoc に図面が登録されている承認済みMCが見つからない');
+    await page.goto(`/mc/${id}`);
     const panel = page.getByTestId('drawing-side-panel');
     await expect(panel).toBeVisible();
     const img = panel.locator('img');
-    await expect(img).toBeVisible();
+    await expect(img).toBeVisible({ timeout: 60_000 });
     // 右半分(画面幅の半分付近から右端まで)
     const vw = page.viewportSize()!.width;
     const box = (await panel.boundingBox())!;
@@ -57,13 +78,15 @@ test.describe('詳細画面のレイアウト', () => {
     await shot(page, 'No36_MC詳細_図面の拡大表示');
   });
 
-  test('No.36 NC詳細: Ridoc図面が右半分に常に表示され、「写真・図」タブには出ない', async ({ page }) => {
-    const nc = await anyNc();
-    await page.goto(`/nc/${nc.id}`);
+  test('No.36 NC詳細: Ridoc図面が右半分に常に表示され、「写真・図」タブには出ない', async ({ page, request }) => {
+    test.setTimeout(240_000);
+    const id = await withRidocDrawing(request, 'nc');
+    test.skip(!id, 'Ridoc に図面が登録されている承認済みNCが見つからない');
+    await page.goto(`/nc/${id}`);
     const panel = page.getByTestId('drawing-side-panel');
     await expect(panel).toBeVisible();
     const img = panel.locator('img');
-    await expect(img).toBeVisible();
+    await expect(img).toBeVisible({ timeout: 60_000 });
     const vw = page.viewportSize()!.width;
     const box = (await panel.boundingBox())!;
     expect(box.x).toBeGreaterThan(vw * 0.4);
@@ -74,11 +97,13 @@ test.describe('詳細画面のレイアウト', () => {
     await expect(page.getByText(/📋 図面 — /)).toBeVisible();
   });
 
-  test('No.36 図面が複数登録されているときは ◀ ▶ で切り替えられる', async ({ page }) => {
-    const nc = await anyNc();
-    await page.goto(`/nc/${nc.id}`);
+  test('No.36 図面が複数登録されているときは ◀ ▶ で切り替えられる', async ({ page, request }) => {
+    test.setTimeout(240_000);
+    const id = await withRidocDrawing(request, 'nc');
+    test.skip(!id, 'Ridoc に図面が登録されている承認済みNCが見つからない');
+    await page.goto(`/nc/${id}`);
     const panel = page.getByTestId('drawing-side-panel');
-    await expect(panel.locator('img')).toBeVisible();
+    await expect(panel.locator('img')).toBeVisible({ timeout: 60_000 });
     test.skip(await panel.getByRole('button', { name: '▶' }).count() === 0, 'この図面番号の登録は1件のみ');
     await expect(panel.getByText('1 / 2')).toBeVisible();
     await panel.getByRole('button', { name: '▶' }).click();
@@ -95,7 +120,8 @@ test.describe('詳細画面のレイアウト', () => {
       await expect(sw).toBeVisible();
       const open = sw.getByRole('button', { name: 'OPEN' });
       if (await open.count()) await open.click();   // NC は最初から開いている
-      const label = sw.getByText(/NL-2500MC\/700/).first();
+      // その工程の機械(機械コードで探す)の表示
+      const label = sw.locator('span', { hasText: r!.code }).last();
       await expect(label).toBeVisible();
       // 1行で収まっている(高さが1行分)
       const h = (await label.boundingBox())!.height;

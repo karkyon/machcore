@@ -34,10 +34,10 @@ import argparse
 import subprocess
 import urllib.request
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 
 HOME = Path.home()
-TS = datetime.now().strftime("%Y%m%d_%H%M%S")
+TS = datetime.now(timezone(timedelta(hours=9))).strftime("%Y%m%d_%H%M%S")   # 日本時間(deploy_14.py と同じ)
 WORK = HOME / "machcore-e2e"
 SRC = WORK / "src"
 LOG_DIR = HOME / "machcore-deploy-logs"
@@ -72,16 +72,16 @@ def clean_env(extra=None):
     return env
 
 
-def run(cmd, cwd=None, env=None, check=True, timeout=None, input_bytes=None, shell=False):
+def run(cmd, cwd=None, env=None, check=True, timeout=None, input_bytes=None, shell=False, tail=25):
     shown = cmd if isinstance(cmd, str) else " ".join(str(c) for c in cmd)
     log(f"$ {shown}" + (f"   (cwd={cwd})" if cwd else ""))
     t0 = time.time()
     p = subprocess.run(cmd, cwd=cwd, env=env or clean_env(), input=input_bytes, shell=shell,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
     out = p.stdout.decode("utf-8", "replace")
-    tail = "\n".join(out.rstrip().splitlines()[-25:])
-    if tail:
-        log("  " + tail.replace("\n", "\n  "))
+    shown_out = "\n".join(out.rstrip().splitlines()[-tail:] if tail else out.rstrip().splitlines())
+    if shown_out:
+        log("  " + shown_out.replace("\n", "\n  "))
     log(f"  → rc={p.returncode} ({int(time.time() - t0)}秒)")
     if check and p.returncode != 0:
         raise Abort(f"失敗: {shown}")
@@ -244,7 +244,7 @@ def run_instance(env_name, cfg, args, chrome):
             "E2E_BASE_URL": f"http://localhost:{E2E_WEB_PORT}", "E2E_DB_URL": e2e_url, "E2E_INSTANCE": env_name,
             "E2E_CHROME": chrome, "E2E_RESULT_JSON": str(res_json), "E2E_ARTIFACTS": str(WORK / f"artifacts_{env_name}")}))
         summary_json = out_dir / f"e2e_{env_name}_{TS}.json"
-        summary = run(["node", "summarize.mjs", str(res_json), str(summary_json)], cwd=SRC / "e2e", check=False)
+        summary = run(["node", "summarize.mjs", str(res_json), str(summary_json)], cwd=SRC / "e2e", check=False, tail=None)   # 課題ごとの判定は全部表示
         (out_dir / f"e2e_{env_name}_{TS}.txt").write_text(summary, encoding="utf-8")
         result.update(ok="失敗 0" in summary, summary=summary, file=str(summary_json))
     finally:

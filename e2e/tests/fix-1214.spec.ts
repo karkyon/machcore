@@ -79,7 +79,10 @@ test.describe('No.74 NC: 訂正ではバージョンを上げない', () => {
 
 test.describe('MC作業記録(段取シート一覧から選んで登録)', () => {
   test('No.75/No.86 MC: 登録直後もプログラム担当・PrgTime・±が表示され、選んだ段取シートが回収済みになる', async ({ page, request }) => {
-    const mc = await one<any>(`SELECT id FROM mc_programs WHERE status='APPROVED' ORDER BY id DESC LIMIT 1`);
+    // 機械が有効な承認済みMC(group では無効の機械が多く、今回使用機械が自動で入らないため)
+    const mc = await one<any>(`SELECT p.id FROM mc_programs p JOIN mc_machining_details d ON d.machining_id=p.machining_id
+      JOIN machines m ON m.id=d.machine_id WHERE p.status='APPROVED' AND m.is_active ORDER BY p.id DESC LIMIT 1`)
+      ?? await one<any>(`SELECT id FROM mc_programs WHERE status='APPROVED' ORDER BY id DESC LIMIT 1`);
     const logId = await addSheetLog('mc', mc.id);
     await signIn(page, await workSession(request, { mc: mc.id, type: 'work_record' }));
     await page.goto(`/mc/${mc.id}/record`);
@@ -87,7 +90,13 @@ test.describe('MC作業記録(段取シート一覧から選んで登録)', () =
     await expect(form).toBeVisible();
     // 初期データ(詳細・作業記録一覧・機械)の読み込みが終わってから入力する
     await page.waitForLoadState('networkidle');
-    await expect(page.locator('select').first()).not.toHaveValue('');   // 今回使用機械が自動で入る
+    // 今回使用機械: 自動で入らない(機械が無効など)ときは有効な機械を選ぶ
+    const machineSel = page.locator('select').first();
+    if (!(await machineSel.inputValue())) {
+      const v = await machineSel.locator('option').nth(1).getAttribute('value');
+      if (v) await machineSel.selectOption(v);
+    }
+    await expect(machineSel).not.toHaveValue('');
     // [No.86] 段取シート一覧から、今回の段取シートを選ぶ(段取シートバックではない)
     const sheetBtn = page.locator(`[data-sheet-id="${logId}"]`);
     await sheetBtn.click();
